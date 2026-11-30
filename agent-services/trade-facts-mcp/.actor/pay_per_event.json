@@ -1,0 +1,11 @@
+{
+  "_note": "Proposed prices in USD per successful call; failed calls are never charged. Enter these in Apify Console > Publication > Monetization.",
+  "get-vat-rate": 0.002,
+  "calculate-tax": 0.003,
+  "count-business-days": 0.002,
+  "add-business-days": 0.002,
+  "list-public-holidays": 0.002,
+  "validate-iban": 0.001,
+  "check-eu-vat-number": 0.005,
+  "convert-currency": 0.002
+}

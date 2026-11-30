@@ -1,0 +1,23 @@
+[project]
+name = "trade-facts-mcp"
+version = "0.1.0"
+description = "Deterministic commerce facts for AI agents: VAT/GST, business days, IBAN, EU VAT (VIES), ECB FX."
+requires-python = ">=3.10"
+dependencies = ["mcp>=2.3,<3", "holidays>=0.60"]
+
+[project.optional-dependencies]
+apify = ["apify>=2.0"]
+test = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+trade-facts-mcp = "trade_facts.server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["trade_facts*"]
+
+[tool.setuptools.package-data]
+"trade_facts.data" = ["*.json"]

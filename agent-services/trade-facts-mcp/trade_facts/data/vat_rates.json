@@ -1,0 +1,71 @@
+{
+  "_meta": {
+    "description": "Standard VAT/GST rates. Standard rates only; reduced rates are intentionally omitted until each is verified against an official source.",
+    "verified_on": "2026-11-30",
+    "maintenance": "Re-verified weekly by the maintainer job; every change is recorded in 'history' with its effective date.",
+    "disclaimer": "Informational data, not tax advice."
+  },
+  "countries": {
+    "AT": {"name": "Austria", "tax": "VAT", "standard": 20.0},
+    "BE": {"name": "Belgium", "tax": "VAT", "standard": 21.0},
+    "BG": {"name": "Bulgaria", "tax": "VAT", "standard": 20.0},
+    "HR": {"name": "Croatia", "tax": "VAT", "standard": 25.0},
+    "CY": {"name": "Cyprus", "tax": "VAT", "standard": 19.0},
+    "CZ": {"name": "Czechia", "tax": "VAT", "standard": 21.0},
+    "DK": {"name": "Denmark", "tax": "VAT", "standard": 25.0},
+    "EE": {"name": "Estonia", "tax": "VAT", "standard": 24.0, "history": [{"rate": 22.0, "from": "2024-01-01", "to": "2025-06-30"}]},
+    "FI": {"name": "Finland", "tax": "VAT", "standard": 25.5, "history": [{"rate": 24.0, "from": "2013-01-01", "to": "2024-08-31"}]},
+    "FR": {"name": "France", "tax": "VAT", "standard": 20.0},
+    "DE": {"name": "Germany", "tax": "VAT", "standard": 19.0},
+    "GR": {"name": "Greece", "tax": "VAT", "standard": 24.0},
+    "HU": {"name": "Hungary", "tax": "VAT", "standard": 27.0},
+    "IE": {"name": "Ireland", "tax": "VAT", "standard": 23.0},
+    "IT": {"name": "Italy", "tax": "VAT", "standard": 22.0},
+    "LV": {"name": "Latvia", "tax": "VAT", "standard": 21.0},
+    "LT": {"name": "Lithuania", "tax": "VAT", "standard": 21.0},
+    "LU": {"name": "Luxembourg", "tax": "VAT", "standard": 17.0},
+    "MT": {"name": "Malta", "tax": "VAT", "standard": 18.0},
+    "NL": {"name": "Netherlands", "tax": "VAT", "standard": 21.0},
+    "PL": {"name": "Poland", "tax": "VAT", "standard": 23.0},
+    "PT": {"name": "Portugal", "tax": "VAT", "standard": 23.0},
+    "RO": {"name": "Romania", "tax": "VAT", "standard": 21.0, "history": [{"rate": 19.0, "from": "2017-01-01", "to": "2025-07-31"}]},
+    "SK": {"name": "Slovakia", "tax": "VAT", "standard": 23.0, "history": [{"rate": 20.0, "from": "2011-01-01", "to": "2024-12-31"}]},
+    "SI": {"name": "Slovenia", "tax": "VAT", "standard": 22.0},
+    "ES": {"name": "Spain", "tax": "VAT", "standard": 21.0},
+    "SE": {"name": "Sweden", "tax": "VAT", "standard": 25.0},
+    "GB": {"name": "United Kingdom", "tax": "VAT", "standard": 20.0},
+    "CH": {"name": "Switzerland", "tax": "VAT", "standard": 8.1},
+    "NO": {"name": "Norway", "tax": "VAT", "standard": 25.0},
+    "IS": {"name": "Iceland", "tax": "VAT", "standard": 24.0},
+    "AU": {"name": "Australia", "tax": "GST", "standard": 10.0},
+    "NZ": {"name": "New Zealand", "tax": "GST", "standard": 15.0},
+    "JP": {"name": "Japan", "tax": "Consumption tax", "standard": 10.0},
+    "SG": {"name": "Singapore", "tax": "GST", "standard": 9.0},
+    "AE": {"name": "United Arab Emirates", "tax": "VAT", "standard": 5.0},
+    "SA": {"name": "Saudi Arabia", "tax": "VAT", "standard": 15.0},
+    "ZA": {"name": "South Africa", "tax": "VAT", "standard": 15.0},
+    "MX": {"name": "Mexico", "tax": "IVA", "standard": 16.0},
+    "KR": {"name": "South Korea", "tax": "VAT", "standard": 10.0},
+    "CA": {
+      "name": "Canada", "tax": "GST", "standard": 5.0,
+      "regions": {
+        "AB": {"name": "Alberta", "components": [{"tax": "GST", "rate": 5.0}]},
+        "BC": {"name": "British Columbia", "components": [{"tax": "GST", "rate": 5.0}, {"tax": "PST", "rate": 7.0}]},
+        "MB": {"name": "Manitoba", "components": [{"tax": "GST", "rate": 5.0}, {"tax": "RST", "rate": 7.0}]},
+        "NB": {"name": "New Brunswick", "components": [{"tax": "HST", "rate": 15.0}]},
+        "NL": {"name": "Newfoundland and Labrador", "components": [{"tax": "HST", "rate": 15.0}]},
+        "NS": {"name": "Nova Scotia", "components": [{"tax": "HST", "rate": 14.0}], "history": [{"rate": 15.0, "from": "2010-07-01", "to": "2025-03-31"}]},
+        "NT": {"name": "Northwest Territories", "components": [{"tax": "GST", "rate": 5.0}]},
+        "NU": {"name": "Nunavut", "components": [{"tax": "GST", "rate": 5.0}]},
+        "ON": {"name": "Ontario", "components": [{"tax": "HST", "rate": 13.0}]},
+        "PE": {"name": "Prince Edward Island", "components": [{"tax": "HST", "rate": 15.0}]},
+        "QC": {"name": "Quebec", "components": [{"tax": "GST", "rate": 5.0}, {"tax": "QST", "rate": 9.975}]},
+        "SK": {"name": "Saskatchewan", "components": [{"tax": "GST", "rate": 5.0}, {"tax": "PST", "rate": 6.0}]},
+        "YT": {"name": "Yukon", "components": [{"tax": "GST", "rate": 5.0}]}
+      }
+    }
+  },
+  "unsupported": {
+    "US": "No national sales tax; rates depend on state/county/city/district. Not covered."
+  }
+}

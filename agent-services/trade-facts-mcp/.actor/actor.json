@@ -1,0 +1,9 @@
+{
+  "actorSpecification": 1,
+  "name": "trade-facts-mcp",
+  "title": "Trade Facts MCP — VAT/GST, business days, IBAN, EU VAT, FX for AI agents",
+  "version": "0.1",
+  "dockerfile": "../Dockerfile",
+  "usesStandbyMode": true,
+  "environmentVariables": {"BILLING_BACKEND": "apify", "MCP_TRANSPORT": "http"}
+}
