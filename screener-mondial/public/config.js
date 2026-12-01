@@ -106,13 +106,38 @@ const CRITERIA = [
   // Dividende
   { id: 'dy', group: 'Dividende', field: 'dividends_yield_current', label: 'Rendement du dividende', unit: '%', better: 'high' },
   { id: 'payout', group: 'Dividende', field: 'dividend_payout_ratio_ttm', label: 'Taux de distribution', tip: 'Part du bénéfice versée en dividende (< 70 % = soutenable).', unit: '%', better: 'low' },
-  // Marché
-  { id: 'liq', group: 'Marché & risque', field: 'Value.Traded', label: 'Liquidité (volume en $/jour)', tip: 'Montant échangé par jour. Évite les titres trop peu liquides.', unit: '$', better: 'high' },
-  { id: 'beta', group: 'Marché & risque', field: 'beta_1_year', label: 'Bêta (1 an)', tip: 'Volatilité relative au marché (1 = comme le marché).', unit: 'x', better: 'low' },
-  { id: 'perfY', group: 'Marché & risque', field: 'Perf.Y', label: 'Performance 1 an', unit: '%', better: 'high' },
-  { id: 'perf5Y', group: 'Marché & risque', field: 'Perf.5Y', label: 'Performance 5 ans', unit: '%', better: 'high' },
-  { id: 'rating', group: 'Marché & risque', field: 'Recommend.All', label: 'Note technique', tip: 'De -1 (vente forte) à +1 (achat fort).', unit: '', better: 'high', step: 0.1 },
+  // Volume & liquidité
+  { id: 'vol', group: 'Volume & liquidité', field: 'volume', label: 'Volume du jour', tip: 'Nombre d\'actions échangées aujourd\'hui.', unit: 'n', better: 'high' },
+  { id: 'avgvol', group: 'Volume & liquidité', field: 'average_volume_30d_calc', label: 'Volume moyen (30 j)', unit: 'n', better: 'high' },
+  { id: 'relvol', group: 'Volume & liquidité', field: 'relative_volume_10d_calc', label: 'Volume relatif', tip: 'Volume du jour ÷ moyenne sur 10 jours. Au-dessus de 1,5 = activité inhabituelle (souvent une nouvelle).', unit: 'x', better: 'high' },
+  { id: 'liq', group: 'Volume & liquidité', field: 'Value.Traded', label: 'Liquidité (montant échangé/jour)', tip: 'Montant échangé par jour. Évite les titres trop peu liquides.', unit: '$', better: 'high' },
+  // Force relative & tendance
+  { id: 'rs', group: 'Force relative & tendance', computed: true, label: 'Force relative (RS)', tip: 'Note de 1 à 99 façon IBD : performance pondérée 3 mois (40 %), 6 mois (30 %) et 1 an (30 %), comparée aux autres actions trouvées. 80 = mieux que 80 % d\'entre elles.', unit: '', better: 'high', step: 1 },
+  { id: 'rsi', group: 'Force relative & tendance', field: 'RSI', label: 'RSI (14 jours)', tip: 'Indice de force relative : < 30 survendu, > 70 suracheté.', unit: '', better: 'high' },
+  { id: 'hi52', group: 'Force relative & tendance', computed: true, label: 'Écart au plus haut 52 sem.', tip: '0 % = au plus haut de l\'année ; -20 % = 20 % sous le plus haut.', unit: '%', better: 'high' },
+  { id: 'sma200', group: 'Force relative & tendance', computed: true, label: 'Écart à la moyenne 200 j', tip: 'Positif = au-dessus de la moyenne mobile 200 jours (tendance haussière).', unit: '%', better: 'high' },
+  { id: 'perfW', group: 'Force relative & tendance', field: 'Perf.W', label: 'Performance 1 semaine', unit: '%', better: 'high' },
+  { id: 'perf1M', group: 'Force relative & tendance', field: 'Perf.1M', label: 'Performance 1 mois', unit: '%', better: 'high' },
+  { id: 'perf3M', group: 'Force relative & tendance', field: 'Perf.3M', label: 'Performance 3 mois', unit: '%', better: 'high' },
+  { id: 'perf6M', group: 'Force relative & tendance', field: 'Perf.6M', label: 'Performance 6 mois', unit: '%', better: 'high' },
+  { id: 'perfYTD', group: 'Force relative & tendance', field: 'Perf.YTD', label: 'Performance depuis le 1er janvier', unit: '%', better: 'high' },
+  { id: 'perfY', group: 'Force relative & tendance', field: 'Perf.Y', label: 'Performance 1 an', unit: '%', better: 'high' },
+  { id: 'perf5Y', group: 'Force relative & tendance', field: 'Perf.5Y', label: 'Performance 5 ans', unit: '%', better: 'high' },
+  // Analystes
+  { id: 'anr', group: 'Analystes', field: 'recommendation_mark', label: 'Note des analystes', tip: 'Consensus des analystes : 1 = achat fort, 1,5 = achat, 2 = neutre, 2,5 = vente, 3 = vente forte. Plus c\'est bas, mieux c\'est.', unit: 'an', better: 'low', step: 0.1 },
+  { id: 'anbuy', group: 'Analystes', computed: true, label: '% d\'analystes à l\'achat', tip: 'Part des analystes qui recommandent « achat » ou « achat fort ».', unit: '%', better: 'high' },
+  { id: 'ann', group: 'Analystes', field: 'recommendation_total', label: 'Nombre d\'analystes', tip: 'Plus il y en a, plus le consensus est fiable.', unit: '', better: 'high', step: 1 },
+  { id: 'upside', group: 'Analystes', computed: true, label: 'Potentiel (objectif moyen)', tip: 'Écart entre l\'objectif de cours moyen des analystes et le cours actuel.', unit: '%', better: 'high' },
+  { id: 'target', group: 'Analystes', field: 'price_target_average', label: 'Objectif de cours moyen', unit: 'px', better: 'high' },
+  // Risque & technique
+  { id: 'beta', group: 'Risque & technique', field: 'beta_1_year', label: 'Bêta (1 an)', tip: 'Volatilité relative au marché (1 = comme le marché).', unit: 'x', better: 'low' },
+  { id: 'rating', group: 'Risque & technique', field: 'Recommend.All', label: 'Note technique', tip: 'Synthèse des indicateurs techniques : de -1 (vente forte) à +1 (achat forte).', unit: '', better: 'high', step: 0.1 },
 ];
+/* Champs supplémentaires chargés pour les calculs et la fiche détaillée. */
+const EXTRA_FIELDS = ['currency', 'Perf.3M', 'Perf.6M', 'Perf.Y', 'price_52_week_high', 'price_52_week_low', 'SMA50', 'SMA200',
+  'recommendation_buy', 'recommendation_over', 'recommendation_hold', 'recommendation_under', 'recommendation_sell',
+  'price_target_high', 'price_target_low'];
+
 const CRIT_BY_ID = Object.fromEntries(CRITERIA.map((c) => [c.id, c]));
 
 /* Pondérations du score de qualité et du score de valorisation. */
@@ -203,8 +228,12 @@ const BASE_COLUMNS = [
   { key: 'mcap', label: 'Capitalisation', field: 'market_cap_basic', unit: '$' },
   { key: 'close', label: 'Cours', field: 'close', unit: 'px' },
   { key: 'change', label: 'Var. jour', field: 'change', unit: '%' },
+  { key: 'news', label: 'News', title: 'Dernières actualités (cliquer pour les lire)', special: true },
 ];
 const DEFAULT_VISIBLE = [
-  'score', 'qscore', 'vscore', 'name', 'country', 'sector', 'mcap', 'close',
-  'roic', 'roe', 'om', 'fcfm', 'de', 'pio', 'revg', 'epsg', 'pe', 'evebitda', 'dy', 'perfY',
+  'score', 'name', 'news', 'country', 'sector', 'mcap', 'close', 'change',
+  'roic', 'roe', 'om', 'fcfm', 'de', 'pio', 'revg', 'pe', 'dy',
+  'rs', 'perfY', 'relvol', 'anr', 'upside',
 ];
+/* Colonnes ajoutées dans la version 2 (proposées aux utilisateurs qui avaient déjà des réglages). */
+const NEW_IN_V2 = ['news', 'rs', 'relvol', 'anr', 'upside'];

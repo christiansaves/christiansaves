@@ -51,7 +51,8 @@ const state = {
   capMax: '',
   sectors: new Set(SECTORS.map((s) => s[0])),
   crit: {},
-  visible: new Set(DEFAULT_VISIBLE),
+  cols: [...DEFAULT_VISIBLE],   // colonnes affichées, dans l'ordre
+  live: true,                   // mise à jour en direct
   wQuality: 75,
   currency: 'usd',
   limit: 1000,
@@ -68,6 +69,9 @@ let lastFetchSort = null;
 let unavailable = new Set(JSON.parse(localStorage.getItem(LS_UNAVAILABLE) || '[]'));
 let useDirect = false;
 let busy = false;
+let rawRows = [];          // résultats reçus de la source (avant filtres calculés)
+let runSeq = 0;            // n° de la dernière requête (ignore les réponses périmées)
+let liveTimer = null;
 
 function critDefaults() {
   const o = {};
@@ -90,14 +94,35 @@ function fmtMoney(v) {
   if (a >= 1e3) return NF0.format(v / 1e3) + ' k' + sym;
   return NF0.format(v) + ' ' + sym;
 }
-function fmt(v, unit) {
+function fmtCount(v) {
+  const a = Math.abs(v);
+  if (a >= 1e9) return NF1.format(v / 1e9) + ' Md';
+  if (a >= 1e6) return NF1.format(v / 1e6) + ' M';
+  if (a >= 1e3) return NF0.format(v / 1e3) + ' k';
+  return NF0.format(v);
+}
+/* Note des analystes (1 = achat fort … 3 = vente forte) → libellé + teinte */
+function analystLabel(v) {
+  if (v == null || !isFinite(v)) return null;
+  if (v < 1.5) return ['Achat fort', 140];
+  if (v < 1.9) return ['Achat', 100];
+  if (v <= 2.1) return ['Neutre', 50];
+  if (v <= 2.5) return ['Vente', 20];
+  return ['Vente forte', 0];
+}
+function fmt(v, unit, r) {
   if (v == null || (typeof v === 'number' && !isFinite(v))) return '—';
   if (typeof v !== 'number') return esc(String(v));
   switch (unit) {
     case '%': return NF1.format(v) + ' %';
     case 'x': return NF2.format(v);
     case '$': return fmtMoney(v);
-    case 'px': return v >= 1000 ? NF0.format(v) : NF2.format(v);
+    case 'n': return fmtCount(v);
+    case 'an': {
+      const l = analystLabel(v);
+      return `<span class="pill an" style="--h:${l[1]}" title="Note ${NF2.format(v)} / 3">${l[0]}</span>`;
+    }
+    case 'px': return (v >= 1000 ? NF0.format(v) : NF2.format(v)) + (r && r.currency ? ` <small class="cur">${esc(r.currency)}</small>` : '');
     default: return Math.abs(v) < 10 && v % 1 !== 0 ? NF2.format(v) : NF1.format(v);
   }
 }
@@ -107,8 +132,11 @@ function esc(s) {
 
 /* ---------------------------------------------------------- colonnes --- */
 function allColumns() {
-  const crit = CRITERIA.map((c) => ({ key: c.id, label: c.label, title: c.tip || c.label, field: c.field, unit: c.unit, better: c.better }));
-  return [...BASE_COLUMNS, ...crit];
+  const crit = CRITERIA.map((c) => ({
+    key: c.id, label: c.label, title: c.tip || c.label, field: c.field, unit: c.unit, better: c.better,
+    computed: c.computed, group: c.group,
+  }));
+  return [...BASE_COLUMNS.map((c) => ({ ...c, group: 'Général' })), ...crit];
 }
 const COLS = allColumns();
 const COL_BY_KEY = Object.fromEntries(COLS.map((c) => [c.key, c]));
@@ -134,10 +162,10 @@ function buildMarkets() {
       t.checked ? state.markets.add(t.value) : state.markets.delete(t.value);
     }
     syncMarkets();
-    saveState();
+    changed();
   });
-  $('#mkAll').onclick = () => { ALL_MARKETS.forEach((m) => state.markets.add(m[0])); syncMarkets(); saveState(); };
-  $('#mkNone').onclick = () => { state.markets.clear(); syncMarkets(); saveState(); };
+  $('#mkAll').onclick = () => { ALL_MARKETS.forEach((m) => state.markets.add(m[0])); syncMarkets(); changed(); };
+  $('#mkNone').onclick = () => { state.markets.clear(); syncMarkets(); changed(); };
   $('#marketSearch').oninput = (e) => {
     const q = e.target.value.trim().toLowerCase();
     $$('.mk', box).forEach((l) => (l.style.display = !q || l.dataset.name.includes(q) ? '' : 'none'));
@@ -162,10 +190,10 @@ function buildCaps() {
     `<label class="chip"><input type="checkbox" value="${b.id}"><span><b>${b.label}</b><small>${b.desc}</small></span></label>`).join('');
   $('#caps').addEventListener('change', (e) => {
     e.target.checked ? state.caps.add(e.target.value) : state.caps.delete(e.target.value);
-    markCustom(); saveState();
+    markCustom(); changed();
   });
-  $('#capMin').oninput = (e) => { state.capMin = e.target.value; saveState(); };
-  $('#capMax').oninput = (e) => { state.capMax = e.target.value; saveState(); };
+  $('#capMin').oninput = (e) => { state.capMin = e.target.value; changed(); };
+  $('#capMax').oninput = (e) => { state.capMax = e.target.value; changed(); };
 }
 function syncCaps() {
   $$('#caps input').forEach((i) => (i.checked = state.caps.has(i.value)));
@@ -178,11 +206,11 @@ function buildSectors() {
     `<label><input type="checkbox" value="${esc(en)}"> ${esc(fr)}</label>`).join('');
   $('#sectors').addEventListener('change', (e) => {
     e.target.checked ? state.sectors.add(e.target.value) : state.sectors.delete(e.target.value);
-    markCustom(); syncSectors(); saveState();
+    markCustom(); syncSectors(); changed();
   });
-  $('#secAll').onclick = () => { SECTORS.forEach((s) => state.sectors.add(s[0])); syncSectors(); saveState(); };
-  $('#secNone').onclick = () => { state.sectors.clear(); syncSectors(); saveState(); };
-  $('#secNoFin').onclick = () => { SECTORS.forEach((s) => state.sectors.add(s[0])); state.sectors.delete('Finance'); syncSectors(); saveState(); };
+  $('#secAll').onclick = () => { SECTORS.forEach((s) => state.sectors.add(s[0])); syncSectors(); changed(); };
+  $('#secNone').onclick = () => { state.sectors.clear(); syncSectors(); changed(); };
+  $('#secNoFin').onclick = () => { SECTORS.forEach((s) => state.sectors.add(s[0])); state.sectors.delete('Finance'); syncSectors(); changed(); };
 }
 function syncSectors() {
   $$('#sectors input').forEach((i) => (i.checked = state.sectors.has(i.value)));
@@ -232,7 +260,7 @@ function buildCriteria() {
     }
     row.classList.toggle('active', st.on);
     markCustom();
-    saveState();
+    if (c.computed) { saveState(); refilter(); } else changed();
   });
 }
 function syncCriteria() {
@@ -249,27 +277,15 @@ function syncCriteria() {
   });
 }
 
-function buildColumns() {
-  $('#columns').innerHTML = COLS.map((c) =>
-    `<label><input type="checkbox" value="${c.key}"> ${esc(c.label)}</label>`).join('');
-  $('#columns').addEventListener('change', (e) => {
-    e.target.checked ? state.visible.add(e.target.value) : state.visible.delete(e.target.value);
-    saveState(); render();
-  });
-}
-function syncColumns() {
-  $$('#columns input').forEach((i) => (i.checked = state.visible.has(i.value)));
-}
-
 function buildOptions() {
   const w = $('#wQuality');
   const upd = () => { $('#wLabel').textContent = `Qualité ${state.wQuality} % · Valorisation ${100 - state.wQuality} %`; };
-  w.oninput = () => { state.wQuality = +w.value; upd(); computeScores(); render(); saveState(); };
-  $('#currency').onchange = (e) => { state.currency = e.target.value; saveState(); };
-  $('#limit').onchange = (e) => { state.limit = +e.target.value; saveState(); };
-  $('#primaryOnly').onchange = (e) => { state.primaryOnly = e.target.checked; saveState(); };
-  $('#includeDR').onchange = (e) => { state.includeDR = e.target.checked; saveState(); };
-  $('#includePref').onchange = (e) => { state.includePref = e.target.checked; saveState(); };
+  w.oninput = () => { state.wQuality = +w.value; upd(); saveState(); if (rawRows.length) refilter(); };
+  $('#currency').onchange = (e) => { state.currency = e.target.value; changed(); };
+  $('#limit').onchange = (e) => { state.limit = +e.target.value; changed(); };
+  $('#primaryOnly').onchange = (e) => { state.primaryOnly = e.target.checked; changed(); };
+  $('#includeDR').onchange = (e) => { state.includeDR = e.target.checked; changed(); };
+  $('#includePref').onchange = (e) => { state.includePref = e.target.checked; changed(); };
   upd();
 }
 function syncOptions() {
@@ -282,7 +298,7 @@ function syncOptions() {
   $('#includePref').checked = state.includePref;
 }
 
-function syncAll() { syncMarkets(); syncCaps(); syncSectors(); syncCriteria(); syncColumns(); syncOptions(); syncPresetSelect(); }
+function syncAll() { syncMarkets(); syncCaps(); syncSectors(); syncCriteria(); syncOptions(); syncPresetSelect(); $('#live').checked = state.live; }
 
 /* ------------------------------------------------------------ préréglages --- */
 function customPresets() { return JSON.parse(localStorage.getItem(LS_PRESETS) || '{}'); }
@@ -317,13 +333,13 @@ function applyPreset(key) {
   }
   state.preset = key;
   syncAll();
-  saveState();
+  changed();
 }
 
 function snapshot() {
   return {
     markets: [...state.markets], caps: [...state.caps], capMin: state.capMin, capMax: state.capMax,
-    sectors: [...state.sectors], crit: state.crit, visible: [...state.visible], wQuality: state.wQuality,
+    sectors: [...state.sectors], crit: state.crit, cols: state.cols, colsVersion: 2, live: state.live, wQuality: state.wQuality,
     currency: state.currency, limit: state.limit, primaryOnly: state.primaryOnly,
     includeDR: state.includeDR, includePref: state.includePref, preset: state.preset,
   };
@@ -333,8 +349,13 @@ function loadSnapshot(s) {
   if (s.markets) state.markets = new Set(s.markets.filter((m) => MARKET_INFO[m]));
   if (s.caps) state.caps = new Set(s.caps);
   if (s.sectors) state.sectors = new Set(s.sectors);
-  if (s.visible) state.visible = new Set(s.visible.filter((k) => COL_BY_KEY[k]));
-  state.crit = Object.assign(critDefaults(), s.crit || {});
+  if (s.cols) state.cols = s.cols.filter((k) => COL_BY_KEY[k]);
+  else if (s.visible) state.cols = DEFAULT_VISIBLE.filter((k) => s.visible.includes(k));
+  if (s.colsVersion !== 2) NEW_IN_V2.forEach((k) => { if (!state.cols.includes(k)) state.cols.push(k); });
+  if (s.live !== undefined) state.live = s.live;
+  const crit = critDefaults();
+  for (const [k, v] of Object.entries(s.crit || {})) if (crit[k]) crit[k] = v;
+  state.crit = crit;
   for (const k of ['capMin', 'capMax', 'wQuality', 'currency', 'limit', 'primaryOnly', 'includeDR', 'includePref', 'preset']) {
     if (s[k] !== undefined) state[k] = s[k];
   }
@@ -387,7 +408,8 @@ const BASE_FIELDS = ['name', 'description', 'logoid', 'exchange', 'country', 'se
   'market_cap_basic', 'close', 'change', 'subtype'];
 
 function buildPayload(sortField, sortDir) {
-  const columns = [...new Set([...BASE_FIELDS, ...CRITERIA.map((c) => c.field)])].filter((f) => !unavailable.has(f));
+  const columns = [...new Set([...BASE_FIELDS, ...CRITERIA.filter((c) => c.field).map((c) => c.field), ...EXTRA_FIELDS])]
+    .filter((f) => !unavailable.has(f));
   const filter = [];
   filter.push(state.includeDR
     ? { left: 'type', operation: 'in_range', right: ['stock', 'dr'] }
@@ -399,7 +421,7 @@ function buildPayload(sortField, sortDir) {
   if (cf) filter.push(cf);
   for (const c of CRITERIA) {
     const st = state.crit[c.id];
-    if (!st.on || unavailable.has(c.field)) continue;
+    if (!st.on || c.computed || unavailable.has(c.field)) continue;
     const f = rangeFilter(c.field, st.min, st.max);
     if (f) filter.push(f);
   }
@@ -455,62 +477,120 @@ async function scan(sortField, sortDir) {
   throw new Error('Trop de champs refusés par la source de données.');
 }
 
+/* --------------------------------------------------------- mise à jour en direct --- */
+/* Un paramètre qui touche la requête a changé : on mémorise et, en mode direct, on relance (anti-rebond). */
+function changed() {
+  saveState();
+  if (!state.live) { setStatus('Réglages modifiés — cliquez sur « Lancer la recherche ».', 'warn'); return; }
+  clearTimeout(liveTimer);
+  setStatus('<span class="spin"></span> Mise à jour…', 'busy');
+  liveTimer = setTimeout(() => run(), 450);
+}
+
 async function run(serverSort) {
-  if (busy) return;
+  clearTimeout(liveTimer);
   if (!state.markets.size) return setStatus('⚠️ Sélectionnez au moins un marché.', 'warn');
   if (!state.sectors.size) return setStatus('⚠️ Sélectionnez au moins un secteur.', 'warn');
+  const seq = ++runSeq;
   busy = true;
-  $('#run').disabled = true;
-  $('#run').textContent = '⏳ Recherche…';
-  setStatus(`Interrogation de ${state.markets.size} marché(s)…`, 'busy');
+  $('#run').classList.add('loading');
+  setStatus(`<span class="spin"></span> Interrogation de ${state.markets.size} marché(s)…`, 'busy');
   try {
     const sf = serverSort ? COL_BY_KEY[serverSort.key]?.field : null;
     const { j, dropped } = await scan(sf, serverSort?.dir);
+    if (seq !== runSeq) return;                    // une requête plus récente est partie entre-temps
     lastFetchSort = sf ? serverSort : null;
     const cols = buildPayload().columns;
     totalCount = j.totalCount || 0;
     truncated = totalCount > (j.data || []).length;
-    rows = (j.data || []).map((it) => {
+    rawRows = (j.data || []).map((it) => {
       const r = { s: it.s };
       cols.forEach((f, i) => (r[f] = it.d[i]));
       return r;
     });
-    rows = postFilter(rows);
-    computeScores();
-    if (!serverSort) sort = { key: 'score', dir: 'desc' };
-    sortRows();
-    render();
+    computeDerived(rawRows);
+    if (!serverSort && !COL_BY_KEY[sort.key]) sort = { key: 'score', dir: 'desc' };
+    refilter();
     syncCriteria();
     showNotes(dropped);
-    const nm = state.markets.size === ALL_MARKETS.length ? 'tous les marchés mondiaux' : `${state.markets.size} marché(s)`;
-    let msg = `<b>${NF0.format(totalCount)}</b> action(s) répondent aux critères sur ${nm}.`;
-    if (truncated) {
-      msg += ` <span class="warn">Seules les ${NF0.format((j.data || []).length)} premières ont été chargées (${lastFetchSort ? 'selon ' + esc(COL_BY_KEY[lastFetchSort.key].label) : 'plus grosses capitalisations'}). Augmentez « Nombre max. de résultats » ou resserrez les critères.</span>`;
-    }
-    setStatus(msg);
-    $('#exportCsv').disabled = !rows.length;
   } catch (e) {
+    if (seq !== runSeq) return;
     console.error(e);
-    setStatus(`❌ Erreur : ${esc(e.message)}. Vérifiez que le serveur local est lancé (start) et que vous êtes connecté à Internet.`, 'err');
+    setStatus(`❌ Erreur : ${esc(e.message)}. Vérifiez votre connexion Internet.`, 'err');
   } finally {
-    busy = false;
-    $('#run').disabled = false;
-    $('#run').textContent = '🔍 Lancer la recherche';
+    if (seq === runSeq) { busy = false; $('#run').classList.remove('loading'); }
   }
 }
 
-/* Filtres appliqués côté navigateur (tranches de capitalisation non contiguës, actions de préférence). */
-function postFilter(list) {
+function updateStatus() {
+  const nm = state.markets.size === ALL_MARKETS.length ? 'tous les marchés mondiaux' : `${state.markets.size} marché(s)`;
+  let msg = `<b>${NF0.format(rows.length)}</b> action(s) affichée(s)`;
+  msg += rows.length !== totalCount ? ` sur <b>${NF0.format(totalCount)}</b> trouvée(s)` : '';
+  msg += ` — ${nm}.`;
+  if (truncated) {
+    msg += ` <span class="warn">Seules les ${NF0.format(rawRows.length)} premières ont été chargées (${lastFetchSort ? 'selon ' + esc(COL_BY_KEY[lastFetchSort.key].label) : 'plus grosses capitalisations'}) : augmentez « Nombre max. de résultats » ou resserrez les critères.</span>`;
+  }
+  setStatus(msg);
+  $('#exportCsv').disabled = !rows.length;
+}
+
+/* -------------------------------------------------- valeurs calculées --- */
+const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
+
+function computeDerived(list) {
+  for (const r of list) {
+    const close = num(r.close);
+    const tgt = num(r.price_target_average), hi = num(r.price_52_week_high), sma = num(r.SMA200);
+    r.__upside = close && tgt ? (tgt / close - 1) * 100 : null;
+    r.__hi52 = close && hi ? (close / hi - 1) * 100 : null;
+    r.__sma200 = close && sma ? (close / sma - 1) * 100 : null;
+    const tot = num(r.recommendation_total);
+    r.__anbuy = tot ? (((num(r.recommendation_buy) || 0) + (num(r.recommendation_over) || 0)) / tot) * 100 : null;
+    const p3 = num(r['Perf.3M']), p6 = num(r['Perf.6M']), p12 = num(r['Perf.Y']);
+    r.__rsraw = p3 != null && p6 != null && p12 != null ? 0.4 * p3 + 0.3 * p6 + 0.3 * p12 : null;
+  }
+  // Force relative : rang 1–99 parmi toutes les actions chargées
+  const vals = list.map((r) => r.__rsraw).filter((v) => v != null).sort((a, b) => a - b);
+  const n = vals.length;
+  for (const r of list) {
+    if (r.__rsraw == null || !n) { r.__rs = null; continue; }
+    let lo = 0, hi = n;
+    while (lo < hi) { const m = (lo + hi) >> 1; vals[m] < r.__rsraw ? (lo = m + 1) : (hi = m); }
+    r.__rs = Math.max(1, Math.min(99, Math.round(n === 1 ? 50 : (lo / (n - 1)) * 98 + 1)));
+  }
+}
+
+/* Valeur d'une colonne/critère pour une ligne (champ de la source ou valeur calculée). */
+function rawValue(r, key) {
+  const c = COL_BY_KEY[key];
+  if (!c) return null;
+  if (c.client || c.computed) return r['__' + key];
+  return c.field ? r[c.field] : null;
+}
+
+/* Filtres appliqués dans le navigateur : instantanés, sans nouvelle requête. */
+function refilter() {
   const cr = capRange();
-  return list.filter((r) => {
+  const comp = CRITERIA.filter((c) => c.computed && state.crit[c.id].on && (state.crit[c.id].min != null || state.crit[c.id].max != null));
+  rows = rawRows.filter((r) => {
     if (!state.includePref && r.subtype === 'preferred') return false;
     if (cr.buckets) {
       const v = r.market_cap_basic;
       if (v == null) return false;
       if (!cr.buckets.some((b) => v >= b.min && (b.max == null || v < b.max))) return false;
     }
+    for (const c of comp) {
+      const v = r['__' + c.id], st = state.crit[c.id];
+      if (v == null) return false;
+      if (st.min != null && v < st.min) return false;
+      if (st.max != null && v > st.max) return false;
+    }
     return true;
   });
+  computeScores();
+  sortRows();
+  render();
+  updateStatus();
 }
 
 /* ------------------------------------------------------------ scores --- */
@@ -542,8 +622,7 @@ function weighted(weights, nullScore) {
   for (const [id, w] of Object.entries(weights)) {
     const c = CRIT_BY_ID[id];
     if (unavailable.has(c.field)) continue;
-    const valuation = c.group === 'Valorisation';
-    parts.push({ w, map: percentiles(c.field, c.better, valuation) });
+    parts.push({ w, map: percentiles(c.field, c.better, c.group === 'Valorisation') });
   }
   const tot = parts.reduce((s, p) => s + p.w, 0) || 1;
   return (r) => Math.round((parts.reduce((s, p) => s + p.w * (p.map.has(r) ? p.map.get(r) : nullScore), 0) / tot) * 100);
@@ -561,17 +640,18 @@ function computeScores() {
   });
 }
 
-/* ------------------------------------------------------------ tri & rendu --- */
+/* ------------------------------------------------------------ tri --- */
+const TEXT_COLS = ['name', 'country', 'sector', 'industry'];
 function valueOf(r, key) {
-  const c = COL_BY_KEY[key];
-  if (c.client) return r['__' + key];
   if (key === 'name') return (r.description || r.name || '').toLowerCase();
   if (key === 'country') return (COUNTRY_FR[r.country]?.[0] || r.country || '').toLowerCase();
   if (key === 'sector') return (SECTOR_FR[r.sector] || r.sector || '').toLowerCase();
-  return r[c.field];
+  if (key === 'industry') return (r.industry || '').toLowerCase();
+  return rawValue(r, key);
 }
 function sortRows() {
   const { key, dir } = sort;
+  if (!COL_BY_KEY[key] || key === 'news') return;
   const m = dir === 'asc' ? 1 : -1;
   rows.sort((a, b) => {
     const va = valueOf(a, key), vb = valueOf(b, key);
@@ -587,16 +667,21 @@ function sortRows() {
 
 function onHeaderClick(key) {
   const c = COL_BY_KEY[key];
-  const textCol = ['name', 'country', 'sector', 'industry'].includes(key);
-  const dir = sort.key === key ? (sort.dir === 'asc' ? 'desc' : 'asc') : textCol ? 'asc' : 'desc';
+  if (key === 'news') return;
+  const textCol = TEXT_COLS.includes(key);
+  // 1er clic : le « meilleur » d'abord (ex. PER le plus bas, ROIC le plus haut) ; 2e clic : inverse.
+  const first = textCol ? 'asc' : c.better === 'low' ? 'asc' : 'desc';
+  const dir = sort.key === key ? (sort.dir === 'asc' ? 'desc' : 'asc') : first;
   sort = { key, dir };
-  // Si la liste est tronquée, on redemande à la source les meilleurs titres selon ce critère.
-  if (truncated && c.field && !textCol) {
-    run({ key, dir });
-    return;
-  }
+  // Liste tronquée : on redemande à la source les meilleurs titres selon ce critère.
+  if (truncated && c.field && !textCol && !c.computed) { run({ key, dir }); return; }
   sortRows();
   render();
+}
+
+/* ------------------------------------------------------------ rendu --- */
+function visibleCols() {
+  return state.cols.map((k) => COL_BY_KEY[k]).filter((c) => c && !(c.field && unavailable.has(c.field)));
 }
 
 function scoreCell(v) {
@@ -605,9 +690,12 @@ function scoreCell(v) {
   return `<td class="num"><span class="pill" style="--h:${hue}">${v}</span></td>`;
 }
 
+const SIGNED = ['change', 'revg', 'epsg', 'perfW', 'perf1M', 'perf3M', 'perf6M', 'perfYTD', 'perfY', 'perf5Y', 'rating', 'upside', 'sma200'];
 function cellClass(c, v) {
   if (typeof v !== 'number') return '';
-  if (['change', 'revg', 'epsg', 'perfY', 'perf5Y', 'rating'].includes(c.key)) return v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+  if (SIGNED.includes(c.key)) return v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+  if (c.key === 'relvol') return v >= 1.5 ? 'hot' : '';
+  if (c.key === 'rsi') return v >= 70 ? 'neg' : v <= 30 ? 'pos' : '';
   const st = state.crit[c.key];
   if (st && st.on) {
     const ok = (st.min == null || v >= st.min) && (st.max == null || v <= st.max);
@@ -616,13 +704,40 @@ function cellClass(c, v) {
   return '';
 }
 
+function cellHtml(c, r) {
+  switch (c.key) {
+    case 'score': case 'qscore': case 'vscore': return scoreCell(r['__' + c.key]);
+    case 'rs': {
+      const v = r.__rs;
+      return v == null ? '<td class="num">—</td>' : `<td class="num"><span class="pill" style="--h:${Math.round(v * 1.2)}">${v}</span></td>`;
+    }
+    case 'name': {
+      const logo = r.logoid ? `<img loading="lazy" src="https://s3-symbol-logo.tradingview.com/${esc(r.logoid)}.svg" alt="" onerror="this.remove()">` : '';
+      return `<td class="name"><div class="nm">${logo}<div><b>${esc(r.description || r.name)}</b><small>${esc(r.s)}</small></div></div></td>`;
+    }
+    case 'news': return `<td class="newscell"><button class="newsbtn" data-news="${esc(r.s)}" title="Lire les dernières actualités">📰</button></td>`;
+    case 'country': {
+      const fr = COUNTRY_FR[r.country];
+      return `<td>${fr ? fr[1] + ' ' + esc(fr[0]) : esc(r.country || '—')}</td>`;
+    }
+    case 'sector': return `<td>${esc(SECTOR_FR[r.sector] || r.sector || '—')}</td>`;
+    case 'industry': return `<td>${esc(r.industry || '—')}</td>`;
+    default: {
+      const v = rawValue(r, c.key);
+      return `<td class="num ${cellClass(c, v)}">${fmt(v, c.unit, r)}</td>`;
+    }
+  }
+}
+
 function render() {
-  const cols = COLS.filter((c) => state.visible.has(c.key) && !(c.field && unavailable.has(c.field)));
+  const cols = visibleCols();
   const thead = $('#results thead tr');
   thead.innerHTML = '<th class="rank">#</th>' + cols.map((c) => {
     const s = sort.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : '';
-    return `<th data-key="${c.key}" title="${esc((c.title || c.label) + ' — cliquer pour trier')}" class="${sort.key === c.key ? 'sorted' : ''}">${esc(c.label)}<span class="arrow">${s}</span></th>`;
-  }).join('');
+    const align = TEXT_COLS.includes(c.key) ? 'left' : '';
+    return `<th data-key="${c.key}" draggable="true" title="${esc((c.title || c.label) + (c.key === 'news' ? '' : ' — cliquer pour trier, glisser pour déplacer'))}" class="${sort.key === c.key ? 'sorted' : ''} ${align}">${esc(c.label)}<span class="arrow">${s}</span><span class="rm" data-rm="${c.key}" title="Retirer cette colonne">✕</span></th>`;
+  }).join('') + '<th class="addcol" title="Ajouter / retirer des colonnes"><button id="addColBtn">＋</button></th>';
+  $('#addColBtn').onclick = (e) => { e.stopPropagation(); openColumns(); };
 
   const q = $('#filterText').value.trim().toLowerCase();
   const list = q ? rows.filter((r) => [r.name, r.description, r.country, COUNTRY_FR[r.country]?.[0], r.sector, SECTOR_FR[r.sector], r.industry, r.s]
@@ -631,33 +746,15 @@ function render() {
   const html = [];
   list.forEach((r, i) => {
     let tr = `<tr data-s="${esc(r.s)}"><td class="rank">${i + 1}</td>`;
-    for (const c of cols) {
-      if (c.client) { tr += scoreCell(r['__' + c.key]); continue; }
-      const v = r[c.field];
-      switch (c.key) {
-        case 'name': {
-          const logo = r.logoid ? `<img loading="lazy" src="https://s3-symbol-logo.tradingview.com/${esc(r.logoid)}.svg" alt="" onerror="this.remove()">` : '';
-          tr += `<td class="name"><div class="nm">${logo}<div><b>${esc(r.description || r.name)}</b><small>${esc(r.s)}</small></div></div></td>`;
-          break;
-        }
-        case 'country': {
-          const fr = COUNTRY_FR[r.country];
-          tr += `<td>${fr ? fr[1] + ' ' + esc(fr[0]) : esc(r.country || '—')}</td>`;
-          break;
-        }
-        case 'sector': tr += `<td>${esc(SECTOR_FR[r.sector] || r.sector || '—')}</td>`; break;
-        case 'industry': tr += `<td>${esc(r.industry || '—')}</td>`; break;
-        default: tr += `<td class="num ${cellClass(c, v)}">${fmt(v, c.unit)}</td>`;
-      }
-    }
-    html.push(tr + '</tr>');
+    for (const c of cols) tr += cellHtml(c, r);
+    html.push(tr + '<td></td></tr>');
   });
   $('#results tbody').innerHTML = html.join('') ||
-    `<tr><td colspan="${cols.length + 1}" class="empty">${rows.length ? 'Aucun résultat pour ce filtre texte.' : 'Aucun résultat pour le moment.'}</td></tr>`;
+    `<tr><td colspan="${cols.length + 2}" class="empty">${rawRows.length ? 'Aucune action ne correspond à ces filtres.' : 'Aucun résultat pour le moment.'}</td></tr>`;
 }
 
-function showNotes(dropped) {
-  const na = CRITERIA.filter((c) => unavailable.has(c.field));
+function showNotes() {
+  const na = CRITERIA.filter((c) => c.field && unavailable.has(c.field));
   $('#notes').innerHTML = na.length
     ? `<div class="note">ℹ️ Indicateur(s) non fourni(s) par la source de données, ignoré(s) : ${na.map((c) => esc(c.label)).join(', ')}.
        <button class="link" id="resetNA">Réessayer</button></div>` : '';
@@ -671,18 +768,188 @@ function setStatus(html, cls = '') {
   el.className = 'status ' + cls;
 }
 
+/* ------------------------------------------------- gestion des colonnes --- */
+function setCols(cols) {
+  state.cols = cols;
+  saveState();
+  render();
+  if (!$('#colModal').hidden) renderColumnsModal();
+}
+function removeCol(key) { setCols(state.cols.filter((k) => k !== key)); }
+function addCol(key) { if (!state.cols.includes(key)) setCols([...state.cols, key]); }
+function moveCol(key, toIndex) {
+  const cols = state.cols.filter((k) => k !== key);
+  cols.splice(Math.max(0, Math.min(toIndex, cols.length)), 0, key);
+  setCols(cols);
+}
+
+function openColumns() {
+  $('#colModal').hidden = false;
+  $('#colSearch').value = '';
+  renderColumnsModal();
+}
+function renderColumnsModal() {
+  $('#colShown').innerHTML = state.cols.map((k, i) => {
+    const c = COL_BY_KEY[k];
+    return `<li data-k="${k}"><span class="grip">⋮⋮</span><span class="lbl">${esc(c.label)}</span>
+      <button data-up="${k}" ${i === 0 ? 'disabled' : ''} title="Monter">↑</button>
+      <button data-down="${k}" ${i === state.cols.length - 1 ? 'disabled' : ''} title="Descendre">↓</button>
+      <button data-del="${k}" class="del" title="Retirer">✕</button></li>`;
+  }).join('') || '<li class="muted">Aucune colonne.</li>';
+  const q = $('#colSearch').value.trim().toLowerCase();
+  const groups = {};
+  COLS.forEach((c) => {
+    if (q && !(c.label + ' ' + (c.title || '')).toLowerCase().includes(q)) return;
+    (groups[c.group] ||= []).push(c);
+  });
+  $('#colAvail').innerHTML = Object.entries(groups).map(([g, list]) => `<h5>${esc(g)}</h5>` + list.map((c) => {
+    const on = state.cols.includes(c.key);
+    return `<label class="colopt ${on ? 'on' : ''}" title="${esc(c.title || c.label)}"><input type="checkbox" data-toggle="${c.key}" ${on ? 'checked' : ''}> ${esc(c.label)}</label>`;
+  }).join('')).join('') || '<p class="muted">Aucune colonne ne correspond.</p>';
+}
+function bindColumns() {
+  $('#openColumns').onclick = openColumns;
+  $$('#colModal [data-close]').forEach((b) => (b.onclick = () => ($('#colModal').hidden = true)));
+  $('#colModal').addEventListener('click', (e) => {
+    if (e.target.id === 'colModal') { $('#colModal').hidden = true; return; }
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.up) moveCol(t.dataset.up, state.cols.indexOf(t.dataset.up) - 1);
+    else if (t.dataset.down) moveCol(t.dataset.down, state.cols.indexOf(t.dataset.down) + 1);
+    else if (t.dataset.del) removeCol(t.dataset.del);
+  });
+  $('#colAvail').addEventListener('change', (e) => {
+    const k = e.target.dataset.toggle;
+    if (k) e.target.checked ? addCol(k) : removeCol(k);
+  });
+  $('#colSearch').oninput = renderColumnsModal;
+  $('#colReset').onclick = () => setCols([...DEFAULT_VISIBLE]);
+
+  // Glisser-déposer dans la liste de la fenêtre « Colonnes »
+  let dragKey = null;
+  const shown = $('#colShown');
+  shown.addEventListener('dragstart', (e) => { const li = e.target.closest('li[data-k]'); if (li) { dragKey = li.dataset.k; li.classList.add('dragging'); } });
+  shown.addEventListener('dragend', () => { dragKey = null; renderColumnsModal(); });
+  shown.addEventListener('dragover', (e) => { if (dragKey) e.preventDefault(); });
+  shown.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const li = e.target.closest('li[data-k]');
+    if (dragKey && li && li.dataset.k !== dragKey) moveCol(dragKey, state.cols.indexOf(li.dataset.k));
+  });
+  new MutationObserver(() => $$('#colShown li[data-k]').forEach((li) => (li.draggable = true))).observe(shown, { childList: true });
+
+  // Glisser-déposer des en-têtes du tableau
+  const head = $('#results thead');
+  let dragTh = null;
+  head.addEventListener('dragstart', (e) => { const th = e.target.closest('th[data-key]'); if (th) { dragTh = th.dataset.key; e.dataTransfer.effectAllowed = 'move'; } });
+  head.addEventListener('dragover', (e) => { if (dragTh && e.target.closest('th[data-key]')) e.preventDefault(); });
+  head.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const th = e.target.closest('th[data-key]');
+    if (dragTh && th && th.dataset.key !== dragTh) moveCol(dragTh, state.cols.indexOf(th.dataset.key));
+    dragTh = null;
+  });
+  head.addEventListener('dragend', () => { dragTh = null; });
+}
+
+/* ---------------------------------------------------- fiche détaillée --- */
+function timeAgo(t) {
+  if (!t) return '';
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 60) return `il y a ${Math.max(1, m)} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `il y a ${h} h`;
+  const d = Math.round(h / 24);
+  if (d < 30) return `il y a ${d} j`;
+  return new Date(t).toLocaleDateString('fr-FR');
+}
+
+function kv(label, html) { return `<div class="kv"><span>${esc(label)}</span><b>${html}</b></div>`; }
+
+function openDetail(sym, focusNews) {
+  const r = rows.find((x) => x.s === sym) || rawRows.find((x) => x.s === sym);
+  if (!r) return;
+  const d = $('#detail');
+  const f = (k) => { const c = COL_BY_KEY[k]; const v = rawValue(r, k); return `<span class="${cellClass(c, v)}">${fmt(v, c.unit, r)}</span>`; };
+  const logo = r.logoid ? `<img src="https://s3-symbol-logo.tradingview.com/${esc(r.logoid)}.svg" alt="" onerror="this.remove()">` : '';
+  const country = COUNTRY_FR[r.country];
+
+  // Analystes
+  const tot = num(r.recommendation_total) || 0;
+  const parts = [['Achat fort', r.recommendation_buy, 140], ['Achat', r.recommendation_over, 100], ['Neutre', r.recommendation_hold, 50],
+    ['Vente', r.recommendation_under, 20], ['Vente forte', r.recommendation_sell, 0]];
+  const bar = tot ? `<div class="anbar">${parts.map(([l, n, h]) => n ? `<span style="flex:${n};--h:${h}" title="${l} : ${n}">${n}</span>` : '').join('')}</div>
+    <div class="anlegend">${parts.map(([l, n, h]) => `<span><i style="--h:${h}"></i>${l} ${n || 0}</span>`).join('')}</div>` : '<p class="muted">Aucune couverture d\'analystes.</p>';
+  const tgt = num(r.price_target_average);
+  const targets = tgt ? `<div class="kvgrid">
+      ${kv('Objectif bas', fmt(r.price_target_low, 'px', r))}${kv('Objectif moyen', fmt(tgt, 'px', r))}${kv('Objectif haut', fmt(r.price_target_high, 'px', r))}
+      ${kv('Potentiel', f('upside'))}</div>` : '';
+
+  d.innerHTML = `
+    <div class="dhead">
+      <div class="nm">${logo}<div><h3>${esc(r.description || r.name)}</h3><small>${esc(r.s)} · ${country ? country[1] + ' ' + esc(country[0]) : esc(r.country || '')} · ${esc(SECTOR_FR[r.sector] || r.sector || '')}</small></div></div>
+      <button class="ghost" data-dclose>✕</button>
+    </div>
+    <div class="dprice"><b>${fmt(r.close, 'px', r)}</b> <span class="${cellClass(COL_BY_KEY.change, r.change)}">${fmt(r.change, '%')}</span>
+      <span class="muted">· Cap. ${fmtMoney(r.market_cap_basic)}</span></div>
+    <div class="scores">${['score', 'qscore', 'vscore', 'rs'].map((k) => `<div><small>${esc(COL_BY_KEY[k].label)}</small>${k === 'rs' ? (r.__rs == null ? '—' : `<span class="pill" style="--h:${Math.round(r.__rs * 1.2)}">${r.__rs}</span>`) : (r['__' + k] == null ? '—' : `<span class="pill" style="--h:${Math.round(r['__' + k] * 1.2)}">${r['__' + k]}</span>`)}</div>`).join('')}</div>
+
+    <h4>👔 Analystes ${tot ? `<span class="muted">(${tot})</span> ${fmt(r.recommendation_mark, 'an')}` : ''}</h4>
+    ${bar}${targets}
+
+    <h4>📈 Force relative & volume</h4>
+    <div class="kvgrid">${['rsi', 'hi52', 'sma200', 'perf1M', 'perf3M', 'perf6M', 'perfY', 'perf5Y', 'vol', 'avgvol', 'relvol', 'liq'].map((k) => kv(COL_BY_KEY[k].label, f(k))).join('')}</div>
+
+    <h4>🏆 Qualité & valorisation</h4>
+    <div class="kvgrid">${['roic', 'roe', 'gm', 'om', 'fcfm', 'de', 'pio', 'revg', 'epsg', 'pe', 'evebitda', 'pfcf', 'dy', 'payout'].map((k) => kv(COL_BY_KEY[k].label, f(k))).join('')}</div>
+
+    <h4 id="dnews">📰 Actualités</h4>
+    <div id="newsList"><p class="muted"><span class="spin"></span> Chargement des actualités…</p></div>
+
+    <div class="dactions">
+      <a class="primary" target="_blank" rel="noopener" href="https://www.tradingview.com/symbols/${encodeURIComponent(r.s.replace(':', '-'))}/">📊 Graphique</a>
+      <a class="ghost" target="_blank" rel="noopener" href="https://www.tradingview.com/symbols/${encodeURIComponent(r.s.replace(':', '-'))}/forecast/">👔 Prévisions analystes</a>
+    </div>`;
+  d.hidden = false;
+  document.body.classList.add('detail-open');
+  d.scrollTop = 0;
+  $('[data-dclose]', d).onclick = closeDetail;
+  loadNews(r).then(() => { if (focusNews) $('#dnews').scrollIntoView({ block: 'start' }); });
+  if (focusNews) $('#dnews').scrollIntoView({ block: 'start' });
+}
+function closeDetail() { $('#detail').hidden = true; document.body.classList.remove('detail-open'); }
+
+async function loadNews(r) {
+  const box = $('#newsList');
+  try {
+    const url = `api/news?symbol=${encodeURIComponent(r.s)}&name=${encodeURIComponent(r.description || r.name || '')}&lang=fr`;
+    const res = await fetch(url);
+    const j = await res.json();
+    if (!$('#detail') || $('#newsList') !== box) return;
+    if (!res.ok || !j.items) throw new Error(j.error || 'HTTP ' + res.status);
+    box.innerHTML = j.items.length ? `<ul class="news">${j.items.map((n) => `<li>
+        <a href="${esc(n.url || '#')}" target="_blank" rel="noopener">${esc(n.title)}</a>
+        <small>${esc(n.source || '')}${n.source && n.time ? ' · ' : ''}${esc(timeAgo(n.time))}</small></li>`).join('')}</ul>
+        <p class="muted small">Source : ${esc(j.provider || '—')}</p>`
+      : '<p class="muted">Aucune actualité récente trouvée.</p>';
+  } catch (e) {
+    box.innerHTML = `<p class="muted">Actualités indisponibles (${esc(e.message)}).</p>`;
+  }
+}
+
 /* ------------------------------------------------------------ export --- */
 function exportCsv() {
-  const cols = COLS.filter((c) => state.visible.has(c.key) && !(c.field && unavailable.has(c.field)));
+  const cols = visibleCols().filter((c) => c.key !== 'news');
   const head = ['Symbole', ...cols.map((c) => c.label)];
   const lines = [head];
   rows.forEach((r) => {
     lines.push([r.s, ...cols.map((c) => {
-      if (c.client) return r['__' + c.key];
       if (c.key === 'name') return r.description || r.name;
       if (c.key === 'country') return COUNTRY_FR[r.country]?.[0] || r.country;
       if (c.key === 'sector') return SECTOR_FR[r.sector] || r.sector;
-      const v = r[c.field];
+      if (c.key === 'industry') return r.industry;
+      if (c.unit === 'an') { const l = analystLabel(r.recommendation_mark); return l ? l[0] : ''; }
+      const v = rawValue(r, c.key);
       return typeof v === 'number' ? String(+v.toFixed(4)).replace('.', ',') : v;
     })]);
   });
@@ -699,30 +966,44 @@ function exportCsv() {
 
 /* ------------------------------------------------------------ démarrage --- */
 function init() {
-  buildMarkets(); buildCaps(); buildSectors(); buildCriteria(); buildColumns(); buildOptions(); bindPresets();
+  buildMarkets(); buildCaps(); buildSectors(); buildCriteria(); buildOptions(); bindPresets(); bindColumns();
 
   const saved = localStorage.getItem(LS_STATE);
   if (saved) {
-    try { loadSnapshot(JSON.parse(saved)); } catch { applyPreset('qualite'); }
+    try { loadSnapshot(JSON.parse(saved)); } catch { /* réglages illisibles : défaut */ }
     syncAll();
   } else {
-    applyPreset('qualite');
+    const p = PRESETS.qualite;
+    state.crit = critDefaults();
+    for (const [id, [min, max]] of Object.entries(p.c)) state.crit[id] = { on: true, min, max };
+    state.caps = new Set(p.caps);
+    syncAll();
+    saveState();
   }
 
   $$('[data-panel] .panel-title').forEach((h) => (h.onclick = () => h.parentElement.classList.toggle('open')));
   $('#run').onclick = () => { document.body.classList.remove('filters-open'); run(); };
   $('#toggleFilters').onclick = () => document.body.classList.add('filters-open');
-  $('#closeFilters').onclick = () => { document.body.classList.remove('filters-open'); run(); };
+  $('#closeFilters').onclick = () => { document.body.classList.remove('filters-open'); if (!state.live) run(); };
+  $('#live').onchange = (e) => { state.live = e.target.checked; saveState(); if (state.live) run(); };
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   $('#results thead').addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) { e.stopPropagation(); removeCol(rm.dataset.rm); return; }
     const th = e.target.closest('th[data-key]');
-    if (th && !busy) onHeaderClick(th.dataset.key);
+    if (th) onHeaderClick(th.dataset.key);
   });
   $('#results tbody').addEventListener('click', (e) => {
+    const nb = e.target.closest('[data-news]');
+    if (nb) { openDetail(nb.dataset.news, true); return; }
     const tr = e.target.closest('tr[data-s]');
-    if (tr) window.open(`https://www.tradingview.com/symbols/${encodeURIComponent(tr.dataset.s.replace(':', '-'))}/`, '_blank', 'noopener');
+    if (tr) openDetail(tr.dataset.s, false);
+  });
+  $('#detailBackdrop').onclick = closeDetail;
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { closeDetail(); $('#colModal').hidden = true; }
   });
   $('#filterText').oninput = render;
   $('#exportCsv').onclick = exportCsv;

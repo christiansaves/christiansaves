@@ -58,7 +58,12 @@ Autres préréglages : Champions composés, GARP, Dividendes de qualité, Croiss
 - **Marchés** : un pays, une région entière, ou « Monde entier ». Un champ de recherche aide à trouver un pays.
 - **Capitalisation** : 6 tranches combinables (Méga, Grande, Moyenne, Petite, Micro, Nano), ou un minimum et un maximum personnalisés.
 - **Secteurs** : 20 secteurs, avec un bouton « Sans finance ». Les ratios de qualité des banques ne se comparent pas à ceux des autres secteurs.
-- **26 critères** : rentabilité, marges, solidité, croissance, valorisation, dividende, risque. Chacun a un minimum et un maximum.
+- **43 critères** : rentabilité, marges, solidité, croissance, valorisation, dividende, **volume**, **force relative & tendance**, **analystes**, risque. Chacun a un minimum et un maximum.
+- **Mise à jour en direct** : la liste se recalcule dès qu'un réglage change. L'interrupteur « En direct » permet de revenir au bouton « Lancer la recherche ».
+- **Volume** : volume du jour, volume moyen 30 jours, volume relatif (en orange au-dessus de 1,5 : activité inhabituelle), montant échangé.
+- **Force relative (RS 1–99)** façon IBD : performance pondérée 3 mois (40 %), 6 mois (30 %) et 1 an (30 %), comparée aux autres actions trouvées. S'y ajoutent le RSI 14 jours, l'écart au plus haut 52 semaines et l'écart à la moyenne 200 jours.
+- **Analystes** : note de consensus (Achat fort → Vente forte), nombre d'analystes, % à l'achat, objectif de cours moyen et potentiel de hausse.
+- **News** : bouton 📰 sur chaque ligne. Un clic sur une ligne ouvre une fiche complète : analystes, objectifs bas/moyen/haut, force relative, qualité, valorisation et dernières actualités (Reuters, AFP, communiqués… en français quand c'est possible).
 - **Tri** : cliquez sur un en-tête de colonne. Un clic trie dans un sens (▼ ou ▲), un second clic inverse l'ordre.
   Si la liste a été tronquée, le tri redemande à la source les meilleurs titres sur ce critère.
 - **Colonnes** affichées au choix, **filtre texte**, **export CSV** (s'ouvre directement dans Excel).

@@ -114,19 +114,15 @@
       </div>
     </section>
 
-    <section class="panel" data-panel>
-      <h2 class="panel-title">📋 Colonnes affichées</h2>
-      <div class="panel-body">
-        <div id="columns" class="checklist"></div>
-      </div>
-    </section>
   </aside>
 
   <main class="main">
     <div class="toolbar">
       <div class="status" id="status">Choisissez vos réglages puis cliquez sur « Lancer la recherche ».</div>
       <div class="toolbar-right">
-        <input type="search" id="filterText" placeholder="Filtrer : nom, ticker, pays, secteur…">
+        <label class="switch" title="Mettre la liste à jour automatiquement dès qu'un réglage change"><input type="checkbox" id="live" checked><span></span> En direct</label>
+        <input type="search" id="filterText" placeholder="Filtrer : nom, ticker, pays…">
+        <button id="openColumns" class="ghost" title="Ajouter, retirer, réordonner les colonnes">🧩 Colonnes</button>
         <button id="exportCsv" class="ghost" disabled>⬇ CSV</button>
       </div>
     </div>
@@ -139,11 +135,32 @@
     </div>
     <footer class="foot">
       Données : base mondiale du screener TradingView (fondamentaux sur 12 mois glissants, cours différés).
-      <b>Score</b> = rang centile au sein des résultats (100 = meilleur). Cliquez sur un en-tête pour trier (croissant / décroissant),
-      sur une ligne pour ouvrir le graphique. Ceci n'est pas un conseil en investissement.
+      <b>Score</b> = rang centile au sein des résultats (100 = meilleur). Cliquez sur un en-tête pour trier (croissant / décroissant), glissez-le pour le déplacer, ✕ pour le retirer ;
+      cliquez sur une ligne pour la fiche complète (analystes, news). Ceci n'est pas un conseil en investissement.
     </footer>
   </main>
 </div>
+
+<div id="colModal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-label="Colonnes">
+    <header><h3>🧩 Colonnes du tableau</h3><button class="ghost" data-close>✕</button></header>
+    <div class="cols-grid">
+      <section>
+        <h4>Affichées <small class="muted">(glisser ou ↑↓ pour l'ordre)</small></h4>
+        <ol id="colShown"></ol>
+      </section>
+      <section>
+        <h4>Toutes les colonnes</h4>
+        <input type="search" id="colSearch" placeholder="Chercher : volume, analystes, RSI…" class="full">
+        <div id="colAvail"></div>
+      </section>
+    </div>
+    <footer><button id="colReset" class="ghost">Colonnes par défaut</button><button class="primary" data-close>Terminé</button></footer>
+  </div>
+</div>
+
+<div id="detailBackdrop"></div>
+<aside id="detail" class="drawer" hidden></aside>
 
 <script src="config.js"></script>
 <script src="app.js"></script>

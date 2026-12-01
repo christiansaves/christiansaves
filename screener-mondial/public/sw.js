@@ -1,6 +1,6 @@
 /* Service worker : rend l'application installable et l'interface disponible hors ligne.
    Les données (api/scan) ne sont jamais mises en cache ici. */
-const CACHE = 'screener-v1';
+const CACHE = 'screener-v2';
 const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'app.js', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -12,7 +12,7 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
   // Réseau d'abord (toujours la dernière version), cache en secours.
   e.respondWith(
     fetch(e.request).then((r) => {
