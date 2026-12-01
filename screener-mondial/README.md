@@ -11,7 +11,7 @@ Il a un réglage « Qualité » prêt à l'emploi, et vous pouvez tout modifier.
 - **Android** : ouvrir dans Chrome → menu ⋮ → « Installer l'application ».
 - **Ordinateur** : ouvrir l'adresse dans n'importe quel navigateur (Chrome/Edge proposent aussi « Installer »).
 
-## Lancer le screener sur son ordinateur (sans Internet pour l'interface)
+## Version locale sur son ordinateur (facultatif)
 
 1. Installez **Node.js** (gratuit) : https://nodejs.org (version « LTS »). C'est la seule chose à installer.
 2. Lancez le screener :
