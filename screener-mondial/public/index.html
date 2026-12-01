@@ -2,6 +2,18 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<script>
+  /* Téléphone → application mobile (/m/). « ?desktop=1 » force la version complète, « ?mobile=1 » revient au mobile. */
+  (function () {
+    var q = location.search, k = 'screener.forceDesktop';
+    try {
+      if (q.indexOf('desktop=1') > -1) localStorage.setItem(k, '1');
+      if (q.indexOf('mobile=1') > -1) localStorage.removeItem(k);
+      var phone = Math.min(screen.width, screen.height) <= 700 && matchMedia('(pointer: coarse)').matches;
+      if (phone && !localStorage.getItem(k)) location.replace('m/');
+    } catch (e) {}
+  })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1a2e">
 <meta name="apple-mobile-web-app-capable" content="yes">

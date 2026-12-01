@@ -16,7 +16,17 @@ Le code est vérifié par le serveur : sans lui, aucune donnée ni actualité n'
 Il est stocké dans Vercel (Projet → Settings → Environment Variables → `ACCESS_CODE`), jamais dans ce dépôt.
 Pour le changer, modifiez cette variable puis republiez. En local, sans `ACCESS_CODE`, aucun code n'est demandé.
 
-### 📱 Sur iPhone / téléphone
+### 📱 Application mobile (iPhone / Android) — `/m/`
+
+Sur un téléphone, l'adresse principale ouvre automatiquement **l'application mobile**, conçue spécialement pour le petit écran :
+- 🧭 **Stratégies** : choisissez où chercher (Monde, États-Unis, Europe, France…), la taille, puis une stratégie en un geste (Qualité, Champions, Prix raisonnable, Dividendes, Croissance, Pépites, Valeur, Accumulation).
+- 📋 **Résultats** : liste claire avec score, cours, variation et les 3 indicateurs clés de la stratégie ; tri en un geste (score, potentiel, force relative, dividende, taille) ; **⚙️ Ajuster** les seuils avec des boutons − / +.
+- **Fiche** : pourquoi l'action est sélectionnée (✓ / ✗ critère par critère), analystes, actualités, tous les chiffres par thème ; ☆ pour l'ajouter aux favoris.
+- ⭐ **Favoris** et 🔍 **Recherche** par nom ou ticker dans toutes les bourses.
+
+Lien « 🖥 Version complète » en bas de l'accueil (mémorisé) ; depuis la version complète, ☰ Plus → « Revenir à l'application mobile ».
+
+### Version complète sur téléphone
 
 L'interface s'adapte automatiquement :
 - **Cartes** au lieu du tableau : nom, pays, score en grand, cours, variation, capitalisation, et les **6 indicateurs** de votre choix (les 6 premiers de la fenêtre « Colonnes »).

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Screener">
+<title>Screener — mobile</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="m.css">
+</head>
+<body>
+
+<!-- ===================== Stratégies ===================== -->
+<section class="view" id="v-home">
+  <header class="hdr">
+    <h1>Screener</h1>
+    <p>Trouvez les meilleures actions du monde</p>
+  </header>
+
+  <h2 class="lbl">Où chercher ?</h2>
+  <div class="chips" id="marketChips"></div>
+
+  <h2 class="lbl">Taille des entreprises</h2>
+  <div class="chips" id="capChips"></div>
+
+  <h2 class="lbl">Choisissez une stratégie</h2>
+  <div class="strats" id="strats"></div>
+
+  <a class="desk-link" href="../?desktop=1">🖥 Version complète (ordinateur)</a>
+</section>
+
+<!-- ===================== Résultats ===================== -->
+<section class="view" id="v-results" hidden>
+  <header class="hdr sticky">
+    <div class="hdr-row">
+      <div>
+        <h1 id="resTitle">Résultats</h1>
+        <p id="resSub"></p>
+      </div>
+      <button class="btn-adjust" id="adjustBtn">⚙️ Ajuster</button>
+    </div>
+    <div class="seg" id="sortSeg"></div>
+  </header>
+  <div class="status" id="status"></div>
+  <div class="list" id="resList"></div>
+</section>
+
+<!-- ===================== Favoris ===================== -->
+<section class="view" id="v-favs" hidden>
+  <header class="hdr sticky"><h1>⭐ Favoris</h1><p id="favSub">Vos actions suivies</p></header>
+  <div class="list" id="favList"></div>
+</section>
+
+<!-- ===================== Recherche ===================== -->
+<section class="view" id="v-search" hidden>
+  <header class="hdr sticky">
+    <h1>🔍 Rechercher</h1>
+    <input type="search" id="q" placeholder="Nom ou ticker : Apple, LVMH, ASML…" autocomplete="off" autocapitalize="off">
+  </header>
+  <div class="list" id="searchList"><p class="hint">Tapez au moins 2 lettres.</p></div>
+</section>
+
+<!-- ===================== Fiche action ===================== -->
+<section class="page" id="detail" hidden>
+  <header class="page-hdr">
+    <button class="back" id="backBtn">‹ Retour</button>
+    <button class="fav" id="favBtn" aria-label="Favori">☆</button>
+  </header>
+  <div class="page-body" id="detailBody"></div>
+</section>
+
+<!-- ===================== Ajuster (feuille) ===================== -->
+<div class="backdrop" id="backdrop" hidden></div>
+<section class="sheet" id="sheet" hidden>
+  <div class="grip"></div>
+  <header><h3>Ajuster la stratégie</h3><button id="sheetOk" class="ok">OK</button></header>
+  <div class="sheet-body" id="sheetBody"></div>
+</section>
+
+<!-- ===================== Code d'accès ===================== -->
+<section class="login" id="login" hidden>
+  <form id="loginForm">
+    <img src="../icon.svg" alt="">
+    <h2>Screener Mondial</h2>
+    <p>Application privée</p>
+    <input type="password" id="code" autocomplete="current-password" placeholder="Code d'accès">
+    <div class="err" id="loginErr"></div>
+    <button type="submit" id="loginBtn">Entrer</button>
+  </form>
+</section>
+
+<!-- ===================== Onglets ===================== -->
+<nav class="tabs" id="tabs">
+  <button data-view="home" class="on"><span>🧭</span>Stratégies</button>
+  <button data-view="results"><span>📋</span>Résultats</button>
+  <button data-view="favs"><span>⭐</span>Favoris</button>
+  <button data-view="search"><span>🔍</span>Rechercher</button>
+</nav>
+
+<script src="../config.js"></script>
+<script src="m.js"></script>
+</body>
+</html>

@@ -14,35 +14,6 @@ class AuthError extends Error { constructor() { super('Code d\'accès requis'); 
 const ALL_MARKETS = Object.values(MARKETS).flat();
 const MARKET_INFO = Object.fromEntries(ALL_MARKETS.map(([id, label, flag]) => [id, { label, flag }]));
 
-/* Nom de pays (anglais, tel que renvoyé par la source) → [français, drapeau] */
-const COUNTRY_FR = {
-  'United States': ['États-Unis', '🇺🇸'], 'Canada': ['Canada', '🇨🇦'], 'Mexico': ['Mexique', '🇲🇽'],
-  'France': ['France', '🇫🇷'], 'Germany': ['Allemagne', '🇩🇪'], 'United Kingdom': ['Royaume-Uni', '🇬🇧'],
-  'Switzerland': ['Suisse', '🇨🇭'], 'Netherlands': ['Pays-Bas', '🇳🇱'], 'Belgium': ['Belgique', '🇧🇪'],
-  'Luxembourg': ['Luxembourg', '🇱🇺'], 'Italy': ['Italie', '🇮🇹'], 'Spain': ['Espagne', '🇪🇸'],
-  'Portugal': ['Portugal', '🇵🇹'], 'Austria': ['Autriche', '🇦🇹'], 'Sweden': ['Suède', '🇸🇪'],
-  'Norway': ['Norvège', '🇳🇴'], 'Denmark': ['Danemark', '🇩🇰'], 'Finland': ['Finlande', '🇫🇮'],
-  'Iceland': ['Islande', '🇮🇸'], 'Poland': ['Pologne', '🇵🇱'], 'Czech Republic': ['Tchéquie', '🇨🇿'],
-  'Czechia': ['Tchéquie', '🇨🇿'], 'Hungary': ['Hongrie', '🇭🇺'], 'Greece': ['Grèce', '🇬🇷'],
-  'Romania': ['Roumanie', '🇷🇴'], 'Slovakia': ['Slovaquie', '🇸🇰'], 'Serbia': ['Serbie', '🇷🇸'],
-  'Estonia': ['Estonie', '🇪🇪'], 'Latvia': ['Lettonie', '🇱🇻'], 'Lithuania': ['Lituanie', '🇱🇹'],
-  'Cyprus': ['Chypre', '🇨🇾'], 'Turkey': ['Turquie', '🇹🇷'], 'Türkiye': ['Turquie', '🇹🇷'],
-  'Russia': ['Russie', '🇷🇺'], 'Ireland': ['Irlande', '🇮🇪'], 'Jersey': ['Jersey', '🇯🇪'],
-  'Japan': ['Japon', '🇯🇵'], 'China': ['Chine', '🇨🇳'], 'Hong Kong': ['Hong Kong', '🇭🇰'],
-  'Taiwan': ['Taïwan', '🇹🇼'], 'South Korea': ['Corée du Sud', '🇰🇷'], 'Korea': ['Corée du Sud', '🇰🇷'],
-  'India': ['Inde', '🇮🇳'], 'Australia': ['Australie', '🇦🇺'], 'New Zealand': ['Nouvelle-Zélande', '🇳🇿'],
-  'Singapore': ['Singapour', '🇸🇬'], 'Malaysia': ['Malaisie', '🇲🇾'], 'Indonesia': ['Indonésie', '🇮🇩'],
-  'Thailand': ['Thaïlande', '🇹🇭'], 'Philippines': ['Philippines', '🇵🇭'], 'Vietnam': ['Vietnam', '🇻🇳'],
-  'Pakistan': ['Pakistan', '🇵🇰'], 'Bangladesh': ['Bangladesh', '🇧🇩'], 'Sri Lanka': ['Sri Lanka', '🇱🇰'],
-  'Israel': ['Israël', '🇮🇱'], 'Saudi Arabia': ['Arabie saoudite', '🇸🇦'],
-  'United Arab Emirates': ['Émirats arabes unis', '🇦🇪'], 'Qatar': ['Qatar', '🇶🇦'],
-  'Kuwait': ['Koweït', '🇰🇼'], 'Bahrain': ['Bahreïn', '🇧🇭'], 'Egypt': ['Égypte', '🇪🇬'],
-  'South Africa': ['Afrique du Sud', '🇿🇦'], 'Morocco': ['Maroc', '🇲🇦'], 'Tunisia': ['Tunisie', '🇹🇳'],
-  'Nigeria': ['Nigeria', '🇳🇬'], 'Kenya': ['Kenya', '🇰🇪'], 'Brazil': ['Brésil', '🇧🇷'],
-  'Argentina': ['Argentine', '🇦🇷'], 'Chile': ['Chili', '🇨🇱'], 'Colombia': ['Colombie', '🇨🇴'],
-  'Peru': ['Pérou', '🇵🇪'], 'Venezuela': ['Venezuela', '🇻🇪'], 'Bermuda': ['Bermudes', '🇧🇲'],
-  'Cayman Islands': ['Îles Caïmans', '🇰🇾'], 'British Virgin Islands': ['Îles Vierges brit.', '🇻🇬'],
-};
 
 const CURRENCY_SYMBOL = { usd: '$', eur: '€', cad: 'C$', chf: 'CHF', gbp: '£', jpy: '¥' };
 
@@ -1135,6 +1106,7 @@ function moreSheet() {
       <button class="sl-item" id="shCols"><span>🧩 Indicateurs affichés sur les cartes</span><span class="dir">${cardMetrics().length}/6</span></button>
       <button class="sl-item" id="shCsv"><span>⬇ Exporter en CSV (Excel)</span></button>
       <button class="sl-item" id="shLogout"><span>🔒 Oublier le code d'accès</span></button>
+      <a class="sl-item" href="./?mobile=1" style="text-decoration:none"><span>📱 Revenir à l'application mobile</span></a>
     </div>
     <p class="muted small">${$('.foot').innerHTML}</p>`;
   openSheet('☰ Plus', html, (b) => {
