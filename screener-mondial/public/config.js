@@ -107,9 +107,13 @@ const CRITERIA = [
   { id: 'dy', group: 'Dividende', field: 'dividends_yield_current', label: 'Rendement du dividende', unit: '%', better: 'high' },
   { id: 'payout', group: 'Dividende', field: 'dividend_payout_ratio_ttm', label: 'Taux de distribution', tip: 'Part du bénéfice versée en dividende (< 70 % = soutenable).', unit: '%', better: 'low' },
   // Volume & liquidité
-  { id: 'vol', group: 'Volume & liquidité', field: 'volume', label: 'Volume du jour', tip: 'Nombre d\'actions échangées aujourd\'hui.', unit: 'n', better: 'high' },
-  { id: 'avgvol', group: 'Volume & liquidité', field: 'average_volume_30d_calc', label: 'Volume moyen (30 j)', unit: 'n', better: 'high' },
-  { id: 'relvol', group: 'Volume & liquidité', field: 'relative_volume_10d_calc', label: 'Volume relatif', tip: 'Volume du jour ÷ moyenne sur 10 jours. Au-dessus de 1,5 = activité inhabituelle (souvent une nouvelle).', unit: 'x', better: 'high' },
+  { id: 'vol', group: 'Volume & liquidité', field: 'volume', label: 'Volume du jour (1 j)', tip: 'Nombre d\'actions échangées aujourd\'hui.', unit: 'n', better: 'high' },
+  { id: 'avgvol10', group: 'Volume & liquidité', field: 'average_volume_10d_calc', label: 'Volume moyen 10 j', unit: 'n', better: 'high' },
+  { id: 'avgvol', group: 'Volume & liquidité', field: 'average_volume_30d_calc', label: 'Volume moyen 30 j', unit: 'n', better: 'high' },
+  { id: 'avgvol90', group: 'Volume & liquidité', field: 'average_volume_90d_calc', label: 'Volume moyen 90 j', unit: 'n', better: 'high' },
+  { id: 'relvol', group: 'Volume & liquidité', field: 'relative_volume_10d_calc', label: 'Volume relatif (1 j ÷ 10 j)', tip: 'Volume du jour ÷ moyenne sur 10 jours. Au-dessus de 1,5 = activité inhabituelle AUJOURD\'HUI (souvent une nouvelle).', unit: 'x', better: 'high' },
+  { id: 'volsust10', group: 'Volume & liquidité', computed: true, label: 'Volume soutenu (10 j ÷ 90 j)', tip: 'Volume moyen des 10 derniers jours ÷ volume moyen sur 90 jours. Au-dessus de 1,3 = le volume est élevé et TIENT depuis environ 2 semaines (possible accumulation).', unit: 'x', better: 'high' },
+  { id: 'volsust30', group: 'Volume & liquidité', computed: true, label: 'Volume soutenu (30 j ÷ 90 j)', tip: 'Volume moyen du dernier mois ÷ volume moyen sur 90 jours. Au-dessus de 1,2 = intérêt qui grandit depuis un mois.', unit: 'x', better: 'high' },
   { id: 'liq', group: 'Volume & liquidité', field: 'Value.Traded', label: 'Liquidité (montant échangé/jour)', tip: 'Montant échangé par jour. Évite les titres trop peu liquides.', unit: '$', better: 'high' },
   // Force relative & tendance
   { id: 'rs', group: 'Force relative & tendance', computed: true, label: 'Force relative (RS)', tip: 'Note de 1 à 99 façon IBD : performance pondérée 3 mois (40 %), 6 mois (30 %) et 1 an (30 %), comparée aux autres actions trouvées. 80 = mieux que 80 % d\'entre elles.', unit: '', better: 'high', step: 1 },
@@ -209,6 +213,13 @@ const PRESETS = {
       pio: [6, null], altz: [2.5, null], liq: [5e5, null],
     },
   },
+  accumulation: {
+    name: '📦 Accumulation discrète (volume soutenu, prix stable)',
+    caps: ['mega', 'large', 'mid', 'small'],
+    c: {
+      volsust10: [1.3, null], perf1M: [-5, 8], roic: [10, null], de: [null, 1], liq: [1e6, null],
+    },
+  },
   vide: {
     name: '⬜ Aucun filtre (tout le marché)',
     caps: ['mega', 'large', 'mid', 'small', 'micro', 'nano'],
@@ -233,7 +244,9 @@ const BASE_COLUMNS = [
 const DEFAULT_VISIBLE = [
   'score', 'name', 'news', 'country', 'sector', 'mcap', 'close', 'change',
   'roic', 'roe', 'om', 'fcfm', 'de', 'pio', 'revg', 'pe', 'dy',
-  'rs', 'perfY', 'relvol', 'anr', 'upside',
+  'rs', 'perfY', 'relvol', 'volsust10', 'anr', 'upside',
 ];
 /* Colonnes ajoutées dans la version 2 (proposées aux utilisateurs qui avaient déjà des réglages). */
 const NEW_IN_V2 = ['news', 'rs', 'relvol', 'anr', 'upside'];
+const NEW_IN_V3 = ['volsust10'];
+const COLS_VERSION = 3;

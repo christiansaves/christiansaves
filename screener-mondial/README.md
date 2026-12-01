@@ -65,7 +65,11 @@ Autres préréglages : Champions composés, GARP, Dividendes de qualité, Croiss
 - **Secteurs** : 20 secteurs, avec un bouton « Sans finance ». Les ratios de qualité des banques ne se comparent pas à ceux des autres secteurs.
 - **43 critères** : rentabilité, marges, solidité, croissance, valorisation, dividende, **volume**, **force relative & tendance**, **analystes**, risque. Chacun a un minimum et un maximum.
 - **Mise à jour en direct** : la liste se recalcule dès qu'un réglage change. L'interrupteur « En direct » permet de revenir au bouton « Lancer la recherche ».
-- **Volume** : volume du jour, volume moyen 30 jours, volume relatif (en orange au-dessus de 1,5 : activité inhabituelle), montant échangé.
+- **Volume** : volume du jour et moyennes 10, 30 et 90 jours, montant échangé, et trois ratios (en orange quand ils sont élevés) :
+  - **Volume relatif (1 j ÷ 10 j)** : activité inhabituelle *aujourd'hui* ;
+  - **Volume soutenu (10 j ÷ 90 j)** : volume élevé qui *tient* depuis environ 2 semaines (≥ 1,3) ;
+  - **Volume soutenu (30 j ÷ 90 j)** : intérêt qui grandit depuis un mois (≥ 1,2).
+- **Préréglage « 📦 Accumulation discrète »** : volume soutenu ≥ 1,3 alors que le prix a peu bougé sur un mois (-5 % à +8 %), avec un minimum de qualité (ROIC ≥ 10 %, dette/capitaux propres ≤ 1).
 - **Force relative (RS 1–99)** façon IBD : performance pondérée 3 mois (40 %), 6 mois (30 %) et 1 an (30 %), comparée aux autres actions trouvées. S'y ajoutent le RSI 14 jours, l'écart au plus haut 52 semaines et l'écart à la moyenne 200 jours.
 - **Analystes** : note de consensus (Achat fort → Vente forte), nombre d'analystes, % à l'achat, objectif de cours moyen et potentiel de hausse.
 - **News** : bouton 📰 sur chaque ligne. Un clic sur une ligne ouvre une fiche complète : analystes, objectifs bas/moyen/haut, force relative, qualité, valorisation et dernières actualités (Reuters, AFP, communiqués… en français quand c'est possible).

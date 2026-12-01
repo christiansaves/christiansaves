@@ -342,7 +342,7 @@ function applyPreset(key) {
 function snapshot() {
   return {
     markets: [...state.markets], caps: [...state.caps], capMin: state.capMin, capMax: state.capMax,
-    sectors: [...state.sectors], crit: state.crit, cols: state.cols, colsVersion: 2, live: state.live, wQuality: state.wQuality,
+    sectors: [...state.sectors], crit: state.crit, cols: state.cols, colsVersion: COLS_VERSION, live: state.live, wQuality: state.wQuality,
     currency: state.currency, limit: state.limit, primaryOnly: state.primaryOnly,
     includeDR: state.includeDR, includePref: state.includePref, preset: state.preset,
   };
@@ -354,7 +354,10 @@ function loadSnapshot(s) {
   if (s.sectors) state.sectors = new Set(s.sectors);
   if (s.cols) state.cols = s.cols.filter((k) => COL_BY_KEY[k]);
   else if (s.visible) state.cols = DEFAULT_VISIBLE.filter((k) => s.visible.includes(k));
-  if (s.colsVersion !== 2) NEW_IN_V2.forEach((k) => { if (!state.cols.includes(k)) state.cols.push(k); });
+  const v = s.colsVersion || 1;
+  const add = (list) => list.forEach((k) => { if (!state.cols.includes(k)) state.cols.push(k); });
+  if (v < 2) add(NEW_IN_V2);
+  if (v < 3) add(NEW_IN_V3);
   if (s.live !== undefined) state.live = s.live;
   const crit = critDefaults();
   for (const [k, v] of Object.entries(s.crit || {})) if (crit[k]) crit[k] = v;
@@ -548,6 +551,9 @@ function computeDerived(list) {
     r.__upside = close && tgt ? (tgt / close - 1) * 100 : null;
     r.__hi52 = close && hi ? (close / hi - 1) * 100 : null;
     r.__sma200 = close && sma ? (close / sma - 1) * 100 : null;
+    const v10 = num(r.average_volume_10d_calc), v30 = num(r.average_volume_30d_calc), v90 = num(r.average_volume_90d_calc);
+    r.__volsust10 = v10 && v90 ? v10 / v90 : null;
+    r.__volsust30 = v30 && v90 ? v30 / v90 : null;
     const tot = num(r.recommendation_total);
     r.__anbuy = tot ? (((num(r.recommendation_buy) || 0) + (num(r.recommendation_over) || 0)) / tot) * 100 : null;
     const p3 = num(r['Perf.3M']), p6 = num(r['Perf.6M']), p12 = num(r['Perf.Y']);
@@ -699,6 +705,8 @@ function cellClass(c, v) {
   if (typeof v !== 'number') return '';
   if (SIGNED.includes(c.key)) return v > 0 ? 'pos' : v < 0 ? 'neg' : '';
   if (c.key === 'relvol') return v >= 1.5 ? 'hot' : '';
+  if (c.key === 'volsust10') return v >= 1.3 ? 'hot' : '';
+  if (c.key === 'volsust30') return v >= 1.2 ? 'hot' : '';
   if (c.key === 'rsi') return v >= 70 ? 'neg' : v <= 30 ? 'pos' : '';
   const st = state.crit[c.key];
   if (st && st.on) {
@@ -901,8 +909,11 @@ function openDetail(sym, focusNews) {
     <h4>👔 Analystes ${tot ? `<span class="muted">(${tot})</span> ${fmt(r.recommendation_mark, 'an')}` : ''}</h4>
     ${bar}${targets}
 
-    <h4>📈 Force relative & volume</h4>
-    <div class="kvgrid">${['rsi', 'hi52', 'sma200', 'perf1M', 'perf3M', 'perf6M', 'perfY', 'perf5Y', 'vol', 'avgvol', 'relvol', 'liq'].map((k) => kv(COL_BY_KEY[k].label, f(k))).join('')}</div>
+    <h4>📊 Volume</h4>
+    <div class="kvgrid">${['vol', 'avgvol10', 'avgvol', 'avgvol90', 'relvol', 'volsust10', 'volsust30', 'liq'].map((k) => kv(COL_BY_KEY[k].label, f(k))).join('')}</div>
+
+    <h4>📈 Force relative & tendance</h4>
+    <div class="kvgrid">${['rs', 'rsi', 'hi52', 'sma200', 'perfW', 'perf1M', 'perf3M', 'perf6M', 'perfY', 'perf5Y'].map((k) => kv(COL_BY_KEY[k].label, k === 'rs' ? (r.__rs ?? '—') : f(k))).join('')}</div>
 
     <h4>🏆 Qualité & valorisation</h4>
     <div class="kvgrid">${['roic', 'roe', 'gm', 'om', 'fcfm', 'de', 'pio', 'revg', 'epsg', 'pe', 'evebitda', 'pfcf', 'dy', 'payout'].map((k) => kv(COL_BY_KEY[k].label, f(k))).join('')}</div>
