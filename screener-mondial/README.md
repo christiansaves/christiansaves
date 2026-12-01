@@ -3,7 +3,15 @@
 Un screener qui interroge **67 bourses de la planète** (seules ou toutes en même temps).
 Il a un réglage « Qualité » prêt à l'emploi, et vous pouvez tout modifier.
 
-## Lancer le screener
+## En ligne (téléphone et ordinateur)
+
+👉 **https://screener-mondial.vercel.app**
+
+- **iPhone** : ouvrir dans Safari → bouton Partager → « Sur l'écran d'accueil ».
+- **Android** : ouvrir dans Chrome → menu ⋮ → « Installer l'application ».
+- **Ordinateur** : ouvrir l'adresse dans n'importe quel navigateur (Chrome/Edge proposent aussi « Installer »).
+
+## Lancer le screener sur son ordinateur (sans Internet pour l'interface)
 
 1. Installez **Node.js** (gratuit) : https://nodejs.org (version « LTS »). C'est la seule chose à installer.
 2. Lancez le screener :
