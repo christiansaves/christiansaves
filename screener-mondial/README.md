@@ -11,6 +11,11 @@ Il a un réglage « Qualité » prêt à l'emploi, et vous pouvez tout modifier.
 - **Android** : ouvrir dans Chrome → menu ⋮ → « Installer l'application ».
 - **Ordinateur** : ouvrir l'adresse dans n'importe quel navigateur (Chrome/Edge proposent aussi « Installer »).
 
+🔒 **Application privée** : un code d'accès est demandé à la première ouverture sur chaque appareil, puis mémorisé.
+Le code est vérifié par le serveur : sans lui, aucune donnée ni actualité n'est envoyée.
+Il est stocké dans Vercel (Projet → Settings → Environment Variables → `ACCESS_CODE`), jamais dans ce dépôt.
+Pour le changer, modifiez cette variable puis republiez. En local, sans `ACCESS_CODE`, aucun code n'est demandé.
+
 ## Version locale sur son ordinateur (facultatif)
 
 1. Installez **Node.js** (gratuit) : https://nodejs.org (version « LTS »). C'est la seule chose à installer.

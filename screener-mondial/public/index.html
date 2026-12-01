@@ -111,6 +111,7 @@
         <label class="check"><input type="checkbox" id="primaryOnly" checked> Cotation principale uniquement (évite les doublons)</label>
         <label class="check"><input type="checkbox" id="includeDR"> Inclure les certificats de dépôt (ADR/GDR)</label>
         <label class="check"><input type="checkbox" id="includePref"> Inclure les actions de préférence</label>
+        <button id="logout" class="ghost" type="button" style="margin-top:10px">🔒 Oublier le code d'accès sur cet appareil</button>
       </div>
     </section>
 
@@ -157,6 +158,18 @@
     </div>
     <footer><button id="colReset" class="ghost">Colonnes par défaut</button><button class="primary" data-close>Terminé</button></footer>
   </div>
+</div>
+
+<div id="login" class="modal login" hidden>
+  <form id="loginForm" class="modal-box login-box" autocomplete="on">
+    <img src="icon.svg" alt="" class="login-logo">
+    <h3>Screener Mondial</h3>
+    <p class="muted">Application privée. Entrez votre code d'accès.</p>
+    <input type="password" id="loginCode" name="password" autocomplete="current-password" placeholder="Code d'accès" class="full">
+    <div id="loginErr" class="login-err"></div>
+    <button id="loginBtn" class="primary full" type="submit">🔓 Entrer</button>
+    <p class="muted small">Le code est mémorisé sur cet appareil.</p>
+  </form>
 </div>
 
 <div id="detailBackdrop"></div>

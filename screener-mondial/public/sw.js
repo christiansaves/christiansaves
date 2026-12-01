@@ -1,6 +1,6 @@
 /* Service worker : rend l'application installable et l'interface disponible hors ligne.
    Les données (api/scan) ne sont jamais mises en cache ici. */
-const CACHE = 'screener-v2';
+const CACHE = 'screener-v3';
 const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'app.js', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

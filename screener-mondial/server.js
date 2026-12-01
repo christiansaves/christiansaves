@@ -19,7 +19,7 @@ const { exec } = require('child_process');
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '127.0.0.1'; // HOST=0.0.0.0 pour y accéder depuis le téléphone (même Wi-Fi)
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const { relayScan, relayNews, MAX_BODY } = require('./api/_proxy');
+const { relayScan, relayNews, MAX_BODY, checkAccess, login, DENIED } = require('./api/_proxy');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -55,6 +55,7 @@ function readBody(req) {
 }
 
 async function handleScan(req, res) {
+  if (!checkAccess(req)) return send(res, DENIED.status, DENIED.body);
   let raw;
   try { raw = await readBody(req); } catch { return send(res, 413, JSON.stringify({ error: 'Requête trop volumineuse' })); }
   const { status, body } = await relayScan(raw);
@@ -74,7 +75,15 @@ function serveStatic(req, res) {
 
 const server = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/api/scan') return handleScan(req, res);
+  if (req.method === 'POST' && req.url === '/api/login') {
+    return readBody(req).then((raw) => {
+      let code = '';
+      try { code = JSON.parse(raw).code; } catch { /* vide */ }
+      return login(req.socket.remoteAddress || 'local', code);
+    }).then(({ status, body }) => send(res, status, body), () => send(res, 400, '{}'));
+  }
   if (req.method === 'GET' && req.url.startsWith('/api/news')) {
+    if (!checkAccess(req)) return send(res, DENIED.status, DENIED.body);
     const u = new URL(req.url, 'http://x');
     return relayNews(u.searchParams.get('symbol'), u.searchParams.get('name'), u.searchParams.get('lang'))
       .then(({ status, body }) => send(res, status, body));

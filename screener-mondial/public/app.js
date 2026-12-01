@@ -7,6 +7,9 @@ const LS_STATE = 'screener.state.v1';
 const LS_PRESETS = 'screener.customPresets.v1';
 const LS_UNAVAILABLE = 'screener.unavailableFields.v1';
 const DIRECT_URL = 'https://scanner.tradingview.com/global/scan';
+const LS_CODE = 'screener.accessCode.v1';
+const authHeaders = () => ({ 'x-access-code': localStorage.getItem(LS_CODE) || '' });
+class AuthError extends Error { constructor() { super('Code d\'accès requis'); this.auth = true; } }
 
 const ALL_MARKETS = Object.values(MARKETS).flat();
 const MARKET_INFO = Object.fromEntries(ALL_MARKETS.map(([id, label, flag]) => [id, { label, flag }]));
@@ -439,12 +442,12 @@ function buildPayload(sortField, sortDir) {
 
 async function postScan(payload) {
   const body = JSON.stringify(payload);
-  const opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body };
+  const opts = { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body };
   if (!useDirect) {
-    try {
-      const r = await fetch('api/scan', opts);
-      if (r.status !== 404 && r.status !== 405) return await parseResp(r);
-    } catch (e) { /* page ouverte sans le serveur local : on tente en direct */ }
+    let r = null;
+    try { r = await fetch('api/scan', opts); } catch (e) { /* page ouverte sans le serveur local : on tente en direct */ }
+    if (r && r.status === 401) throw new AuthError();
+    if (r && r.status !== 404 && r.status !== 405) return await parseResp(r);
     useDirect = true;
   }
   const r = await fetch(DIRECT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body });
@@ -515,6 +518,7 @@ async function run(serverSort) {
     showNotes(dropped);
   } catch (e) {
     if (seq !== runSeq) return;
+    if (e.auth) { showLogin(); setStatus('🔒 Entrez votre code d\'accès.', 'warn'); return; }
     console.error(e);
     setStatus(`❌ Erreur : ${esc(e.message)}. Vérifiez votre connexion Internet.`, 'err');
   } finally {
@@ -923,7 +927,8 @@ async function loadNews(r) {
   const box = $('#newsList');
   try {
     const url = `api/news?symbol=${encodeURIComponent(r.s)}&name=${encodeURIComponent(r.description || r.name || '')}&lang=fr`;
-    const res = await fetch(url);
+    const res = await fetch(url, { headers: authHeaders() });
+    if (res.status === 401) { showLogin(); throw new Error('code d\'accès requis'); }
     const j = await res.json();
     if (!$('#detail') || $('#newsList') !== box) return;
     if (!res.ok || !j.items) throw new Error(j.error || 'HTTP ' + res.status);
@@ -934,6 +939,39 @@ async function loadNews(r) {
       : '<p class="muted">Aucune actualité récente trouvée.</p>';
   } catch (e) {
     box.innerHTML = `<p class="muted">Actualités indisponibles (${esc(e.message)}).</p>`;
+  }
+}
+
+/* ------------------------------------------------------------ code d'accès --- */
+function showLogin() {
+  const m = $('#login');
+  if (!m.hidden) return;
+  m.hidden = false;
+  $('#loginErr').textContent = '';
+  setTimeout(() => $('#loginCode').focus(), 50);
+}
+async function submitLogin(e) {
+  e.preventDefault();
+  const code = $('#loginCode').value.trim();
+  if (!code) return;
+  const btn = $('#loginBtn');
+  btn.disabled = true;
+  $('#loginErr').textContent = '';
+  try {
+    const r = await fetch('api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) {
+      localStorage.setItem(LS_CODE, code);
+      $('#login').hidden = true;
+      $('#loginCode').value = '';
+      run();
+    } else {
+      $('#loginErr').textContent = j.error || 'Code incorrect';
+    }
+  } catch {
+    $('#loginErr').textContent = 'Connexion impossible. Vérifiez Internet.';
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -1007,6 +1045,13 @@ function init() {
   });
   $('#filterText').oninput = render;
   $('#exportCsv').onclick = exportCsv;
+  $('#loginForm').onsubmit = submitLogin;
+  $('#logout').onclick = () => {
+    if (!confirm('Oublier le code d\'accès sur cet appareil ?')) return;
+    localStorage.removeItem(LS_CODE);
+    rawRows = []; rows = []; render(); closeDetail();
+    showLogin();
+  };
   render();
   run();
 }

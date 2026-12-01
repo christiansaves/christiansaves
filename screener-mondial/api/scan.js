@@ -1,6 +1,6 @@
 /* Fonction serveur Vercel : POST /api/scan */
 'use strict';
-const { relayScan, MAX_BODY } = require('./_proxy');
+const { relayScan, MAX_BODY, checkAccess, DENIED } = require('./_proxy');
 
 function readRaw(req) {
   if (typeof req.body === 'string') return Promise.resolve(req.body);
@@ -14,6 +14,11 @@ function readRaw(req) {
 }
 
 module.exports = async (req, res) => {
+  if (!checkAccess(req)) {
+    res.statusCode = DENIED.status;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.end(DENIED.body);
+  }
   // GET /api/scan?q=<requête JSON encodée> : même relais, pratique pour un diagnostic depuis un navigateur.
   if (req.method === 'GET' && req.url.includes('q=')) {
     const q = new URL(req.url, 'http://x').searchParams.get('q') || '';

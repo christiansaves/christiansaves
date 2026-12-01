@@ -119,3 +119,42 @@ async function relayNews(symbol, name, lang) {
 }
 
 module.exports.relayNews = relayNews;
+
+/* ------------------------------------------------------------ code d'accès --- */
+const crypto = require('crypto');
+const failures = new Map(); // ip -> { n, t } (limite les essais)
+
+/** Code exigé (variable d'environnement ACCESS_CODE). Vide = pas de protection (usage local). */
+function accessRequired() { return !!process.env.ACCESS_CODE; }
+
+function codeMatches(given) {
+  const expected = process.env.ACCESS_CODE || '';
+  if (!expected) return true;
+  const a = crypto.createHash('sha256').update(String(given || '').trim()).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+/** Vérifie le code d'une requête (en-tête x-access-code, ou ?code= pour le diagnostic). */
+function checkAccess(req) {
+  if (!accessRequired()) return true;
+  const header = req.headers['x-access-code'];
+  const q = new URL(req.url, 'http://x').searchParams.get('code');
+  return codeMatches(header || q);
+}
+
+/** Tentative de connexion : renvoie { status, body } ; ralentit et bloque après trop d'échecs. */
+async function login(ip, code) {
+  const now = Date.now();
+  const f = failures.get(ip) || { n: 0, t: now };
+  if (now - f.t > 15 * 60 * 1000) { f.n = 0; f.t = now; }
+  if (f.n >= 10) return { status: 429, body: JSON.stringify({ error: 'Trop d\'essais. Réessayez dans 15 minutes.' }) };
+  if (codeMatches(code)) { failures.delete(ip); return { status: 200, body: JSON.stringify({ ok: true }) }; }
+  f.n++; failures.set(ip, f);
+  await new Promise((r) => setTimeout(r, 800));
+  return { status: 401, body: JSON.stringify({ error: 'Code incorrect' }) };
+}
+
+const DENIED = { status: 401, body: JSON.stringify({ error: 'Code d\'accès requis', auth: true }) };
+
+Object.assign(module.exports, { accessRequired, checkAccess, login, DENIED });
