@@ -46,3 +46,76 @@ async function relayScan(raw) {
 }
 
 module.exports = { relayScan, MAX_BODY };
+
+/* ------------------------------------------------------------------ news --- */
+const SYMBOL_RE = /^[A-Z0-9_.\-]{1,20}:[A-Z0-9_.\-!&]{1,30}$/i;
+const newsCache = new Map();
+const NEWS_TTL_MS = 10 * 60 * 1000;
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+
+function decodeXml(s) {
+  return String(s || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .trim();
+}
+
+async function tvHeadlines(symbol, lang) {
+  const url = `https://news-headlines.tradingview.com/v2/headlines?client=web&lang=${lang}&symbol=${encodeURIComponent(symbol)}`;
+  const r = await fetch(url, {
+    headers: { Origin: 'https://www.tradingview.com', Referer: 'https://www.tradingview.com/', 'User-Agent': UA, Accept: 'application/json' },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  const items = Array.isArray(j) ? j : j.items || [];
+  return items.slice(0, 15).map((it) => ({
+    title: it.title,
+    source: it.provider?.name || it.source || it.provider || '',
+    time: it.published ? it.published * 1000 : null,
+    url: it.link || (it.storyPath ? 'https://www.tradingview.com' + it.storyPath : null),
+  })).filter((n) => n.title);
+}
+
+async function googleNews(query, lang) {
+  const hl = lang === 'fr' ? 'hl=fr&gl=FR&ceid=FR:fr' : 'hl=en-US&gl=US&ceid=US:en';
+  const r = await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(query)}&${hl}`, {
+    headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const xml = await r.text();
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 15).map(([, it]) => {
+    const get = (tag) => decodeXml((it.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`)) || [])[1]);
+    const d = Date.parse(get('pubDate'));
+    return { title: get('title'), source: get('source'), time: isFinite(d) ? d : null, url: get('link') };
+  }).filter((n) => n.title);
+}
+
+/** Actualités d'une action : TradingView d'abord, Google Actualités en secours. */
+async function relayNews(symbol, name, lang) {
+  if (!SYMBOL_RE.test(symbol || '')) return { status: 400, body: JSON.stringify({ error: 'Symbole invalide' }) };
+  lang = lang === 'en' ? 'en' : 'fr';
+  name = String(name || '').slice(0, 80);
+  const key = `${symbol}|${lang}`;
+  const hit = newsCache.get(key);
+  if (hit && Date.now() - hit.t < NEWS_TTL_MS) return { status: 200, body: hit.body };
+
+  let items = [], provider = '';
+  try { items = await tvHeadlines(symbol, lang); provider = 'TradingView'; } catch { /* secours ci-dessous */ }
+  if (items.length < 3 && lang === 'fr') {
+    try { const en = await tvHeadlines(symbol, 'en'); if (en.length > items.length) { items = en; provider = 'TradingView'; } } catch { /* ignore */ }
+  }
+  if (items.length < 3 && name) {
+    try {
+      const g = await googleNews(`"${name}" ${symbol.split(':')[1]}`, lang);
+      if (g.length > items.length) { items = g; provider = 'Google Actualités'; }
+    } catch { /* ignore */ }
+  }
+  items.sort((a, b) => (b.time || 0) - (a.time || 0));
+  const body = JSON.stringify({ symbol, provider, items });
+  newsCache.set(key, { t: Date.now(), body });
+  if (newsCache.size > 300) newsCache.delete(newsCache.keys().next().value);
+  return { status: 200, body };
+}
+
+module.exports.relayNews = relayNews;

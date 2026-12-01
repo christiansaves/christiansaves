@@ -19,7 +19,7 @@ const { exec } = require('child_process');
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || '127.0.0.1'; // HOST=0.0.0.0 pour y accéder depuis le téléphone (même Wi-Fi)
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const { relayScan, MAX_BODY } = require('./api/_proxy');
+const { relayScan, relayNews, MAX_BODY } = require('./api/_proxy');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -74,6 +74,11 @@ function serveStatic(req, res) {
 
 const server = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/api/scan') return handleScan(req, res);
+  if (req.method === 'GET' && req.url.startsWith('/api/news')) {
+    const u = new URL(req.url, 'http://x');
+    return relayNews(u.searchParams.get('symbol'), u.searchParams.get('name'), u.searchParams.get('lang'))
+      .then(({ status, body }) => send(res, status, body));
+  }
   if (req.method === 'GET') return serveStatic(req, res);
   send(res, 405, 'Méthode non autorisée', 'text/plain');
 });
