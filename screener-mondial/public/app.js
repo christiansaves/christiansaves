@@ -83,6 +83,23 @@ function critDefaults() {
 }
 state.crit = critDefaults();
 
+/* Libellés courts (cartes du téléphone, critères actifs) */
+const SHORT = {
+  score: 'Score', qscore: 'Qualité', vscore: 'Valo.', mcap: 'Cap.', close: 'Cours', change: 'Var. jour',
+  roic: 'ROIC', roe: 'ROE', roa: 'ROA', gm: 'Marge brute', om: 'Marge op.', nm: 'Marge nette', fcfm: 'Marge FCF',
+  de: 'Dette/CP', cr: 'Liquidité', pio: 'Piotroski', altz: 'Altman Z', revg: 'Croiss. CA', epsg: 'Croiss. BPA',
+  pe: 'PER', peg: 'PEG', pb: 'P/VC', ps: 'P/CA', pfcf: 'P/FCF', evebitda: 'VE/EBITDA', dy: 'Rdt div.', payout: 'Distrib.',
+  vol: 'Vol. 1 j', avgvol10: 'Vol. 10 j', avgvol: 'Vol. 30 j', avgvol90: 'Vol. 90 j', relvol: 'Vol. relatif',
+  volsust10: 'Vol. soutenu', volsust30: 'Vol. 30/90', liq: 'Liquidité $', rs: 'Force rel.', rsi: 'RSI',
+  hi52: 'vs plus haut', sma200: 'vs MM200', perfW: 'Perf 1 sem', perf1M: 'Perf 1 m', perf3M: 'Perf 3 m', perf6M: 'Perf 6 m',
+  perfYTD: 'Perf YTD', perfY: 'Perf 1 an', perf5Y: 'Perf 5 ans', anr: 'Analystes', anbuy: '% achat', ann: 'Nb analystes',
+  upside: 'Potentiel', target: 'Objectif', beta: 'Bêta', rating: 'Technique',
+};
+const MOBILE_MQ = window.matchMedia('(max-width: 700px)');
+const isMobile = () => MOBILE_MQ.matches;
+const CARD_PAGE = 60;
+let cardLimit = CARD_PAGE;
+
 /* ------------------------------------------------------------ formatage --- */
 const nf = (d) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const NF0 = nf(0), NF1 = nf(1), NF2 = nf(2);
@@ -235,21 +252,30 @@ function buildCriteria() {
   const groups = {};
   CRITERIA.forEach((c) => (groups[c.group] ||= []).push(c));
   box.innerHTML = Object.entries(groups).map(([g, list]) => `
-    <div class="crit-group"><h3>${esc(g)}</h3>
+    <div class="crit-group" data-group="${esc(g)}">
+    <h3 class="cg-head"><span>${esc(g)}</span><span class="cg-count"></span><span class="chev">▸</span></h3>
+    <div class="cg-body">
     ${list.map((c) => {
-      const u = c.unit === '$' ? 'M' : c.unit === 'x' ? '×' : c.unit;
+      const u = c.unit === '$' ? 'M' : c.unit === 'x' ? '×' : c.unit === 'n' ? '' : c.unit === 'an' ? '/3' : c.unit === 'px' ? '' : c.unit;
       return `<div class="crit" data-id="${c.id}">
-        <label class="crit-name" title="${esc(c.tip || c.label)}"><input type="checkbox" data-k="on"> ${esc(c.label)}${c.tip ? ' <span class="info">ⓘ</span>' : ''}</label>
+        <label class="crit-name" title="${esc(c.tip || c.label)}"><input type="checkbox" data-k="on"> ${esc(c.label)}${c.tip ? ' <span class="info" data-tip="' + c.id + '">ⓘ</span>' : ''}</label>
+        <div class="crit-tip" hidden>${esc(c.tip || '')}</div>
         <div class="crit-inputs">
-          <input type="number" step="${c.step || 'any'}" data-k="min" placeholder="min">
+          <input type="number" inputmode="decimal" step="${c.step || 'any'}" data-k="min" placeholder="min">
           <span class="dash">→</span>
-          <input type="number" step="${c.step || 'any'}" data-k="max" placeholder="max">
+          <input type="number" inputmode="decimal" step="${c.step || 'any'}" data-k="max" placeholder="max">
           <span class="unit">${esc(u)}</span>
         </div>
         <div class="crit-na" hidden>Non disponible dans la source de données</div>
       </div>`;
-    }).join('')}</div>`).join('');
+    }).join('')}</div></div>`).join('');
 
+  box.addEventListener('click', (e) => {
+    const head = e.target.closest('.cg-head');
+    if (head) { head.parentElement.classList.toggle('open'); return; }
+    const tip = e.target.closest('[data-tip]');
+    if (tip) { e.preventDefault(); const t = $('.crit-tip', tip.closest('.crit')); t.hidden = !t.hidden; }
+  });
   box.addEventListener('input', (e) => {
     const row = e.target.closest('.crit');
     if (!row) return;
@@ -263,8 +289,49 @@ function buildCriteria() {
     }
     row.classList.toggle('active', st.on);
     markCustom();
+    syncCritSummary();
     if (c.computed) { saveState(); refilter(); } else changed();
   });
+  $('#activeCrit').addEventListener('click', (e) => {
+    const x = e.target.closest('[data-off]');
+    if (!x) return;
+    const c = CRIT_BY_ID[x.dataset.off];
+    state.crit[c.id].on = false;
+    markCustom();
+    syncCriteria();
+    if (c.computed) { saveState(); refilter(); } else changed();
+  });
+}
+
+/* Texte court d'un critère actif, ex. « ROIC ≥ 12 % » */
+function fv(c, v) {
+  if (v == null) return '';
+  if (c.unit === '$') return fmtMoney(v);
+  if (c.unit === 'n') return fmtCount(v);
+  const s = Number.isInteger(v) ? NF0.format(v) : NF2.format(v).replace(/,?0+$/, '');
+  return s + (c.unit === '%' ? ' %' : '');
+}
+function critText(c, st) {
+  const n = SHORT[c.id] || c.label;
+  if (st.min != null && st.max != null) return `${n} ${fv(c, st.min)} → ${fv(c, st.max)}`;
+  if (st.min != null) return `${n} ≥ ${fv(c, st.min)}`;
+  if (st.max != null) return `${n} ≤ ${fv(c, st.max)}`;
+  return n;
+}
+function activeCriteria() {
+  return CRITERIA.filter((c) => state.crit[c.id].on && (state.crit[c.id].min != null || state.crit[c.id].max != null) && !(c.field && unavailable.has(c.field)));
+}
+function syncCritSummary() {
+  const act = activeCriteria();
+  $('#activeCrit').innerHTML = act.length
+    ? `<div class="ac-title">Critères actifs (${act.length})</div>` + act.map((c) => `<span class="ac-chip">${esc(critText(c, state.crit[c.id]))}<button data-off="${c.id}" aria-label="Retirer">✕</button></span>`).join('')
+    : '<div class="ac-title muted">Aucun critère actif : toutes les actions des marchés choisis.</div>';
+  $$('#criteria .crit-group').forEach((g) => {
+    const n = $$('.crit', g).filter((r) => state.crit[r.dataset.id].on).length;
+    $('.cg-count', g).textContent = n ? n : '';
+  });
+  const badge = $('#filterBadge');
+  if (badge) { badge.textContent = act.length; badge.hidden = !act.length; }
 }
 function syncCriteria() {
   $$('#criteria .crit').forEach((row) => {
@@ -278,6 +345,11 @@ function syncCriteria() {
     row.classList.toggle('na', na);
     $('.crit-na', row).hidden = !na;
   });
+  // Ouvre les thèmes qui contiennent des critères actifs
+  $$('#criteria .crit-group').forEach((g) => {
+    if ($$('.crit', g).some((r) => state.crit[r.dataset.id].on)) g.classList.add('open');
+  });
+  syncCritSummary();
 }
 
 function buildOptions() {
@@ -580,6 +652,7 @@ function rawValue(r, key) {
 
 /* Filtres appliqués dans le navigateur : instantanés, sans nouvelle requête. */
 function refilter() {
+  cardLimit = CARD_PAGE;
   const cr = capRange();
   const comp = CRITERIA.filter((c) => c.computed && state.crit[c.id].on && (state.crit[c.id].min != null || state.crit[c.id].max != null));
   rows = rawRows.filter((r) => {
@@ -741,7 +814,65 @@ function cellHtml(c, r) {
   }
 }
 
+function filteredList() {
+  const q = $('#filterText').value.trim().toLowerCase();
+  return q ? rows.filter((r) => [r.name, r.description, r.country, COUNTRY_FR[r.country]?.[0], r.sector, SECTOR_FR[r.sector], r.industry, r.s]
+    .some((x) => x && String(x).toLowerCase().includes(q))) : rows;
+}
+
+/* Indicateurs montrés sur les cartes : les colonnes choisies, dans l'ordre (6 max). */
+const CARD_SKIP = ['score', 'name', 'news', 'country', 'sector', 'industry', 'close', 'change', 'mcap'];
+function cardMetrics() { return visibleCols().filter((c) => !CARD_SKIP.includes(c.key)).slice(0, 6); }
+
+function metricHtml(c, r) {
+  const v = rawValue(r, c.key);
+  let inner;
+  if (c.key === 'rs' || c.key === 'qscore' || c.key === 'vscore') inner = v == null ? '—' : `<span class="pill" style="--h:${Math.round(v * 1.2)}">${v}</span>`;
+  else inner = `<span class="${cellClass(c, v)}">${fmt(v, c.unit, r)}</span>`;
+  return `<div class="m"><small>${esc(SHORT[c.key] || c.label)}</small><b>${inner}</b></div>`;
+}
+
+function renderCards() {
+  const list = filteredList();
+  const metrics = cardMetrics();
+  const sc = (v) => v == null ? '<span class="bigscore">—</span>' : `<span class="bigscore" style="--h:${Math.round(v * 1.2)}">${v}</span>`;
+  const html = list.slice(0, cardLimit).map((r, i) => {
+    const fr = COUNTRY_FR[r.country];
+    const logo = r.logoid ? `<img loading="lazy" src="https://s3-symbol-logo.tradingview.com/${esc(r.logoid)}.svg" alt="" onerror="this.remove()">` : '';
+    const ticker = String(r.s).split(':')[1] || r.s;
+    return `<article class="card" data-s="${esc(r.s)}">
+      <div class="c-top">
+        <span class="c-rank">${i + 1}</span>
+        ${logo}
+        <div class="c-name"><b>${esc(r.description || r.name)}</b><small>${fr ? fr[1] + ' ' : ''}${esc(ticker)} · ${esc(SECTOR_FR[r.sector] || r.sector || '')}</small></div>
+        ${sc(r.__score)}
+      </div>
+      <div class="c-price"><b>${fmt(r.close, 'px', r)}</b><span class="${cellClass(COL_BY_KEY.change, r.change)}">${fmt(r.change, '%')}</span><span class="muted">${fmtMoney(r.market_cap_basic)}</span>
+        <button class="newsbtn" data-news="${esc(r.s)}" aria-label="Actualités">📰</button></div>
+      ${metrics.length ? `<div class="c-metrics">${metrics.map((c) => metricHtml(c, r)).join('')}</div>` : ''}
+    </article>`;
+  });
+  if (list.length > cardLimit) html.push(`<button class="more-btn" id="moreCards">Afficher plus (${NF0.format(list.length - cardLimit)} restantes)</button>`);
+  $('#cards').innerHTML = html.join('') ||
+    `<div class="empty">${rawRows.length ? 'Aucune action ne correspond à ces filtres.' : 'Aucun résultat pour le moment.'}</div>`;
+  const more = $('#moreCards');
+  if (more) more.onclick = () => { cardLimit += CARD_PAGE; renderCards(); };
+  updateSortChip();
+}
+
+function updateSortChip() {
+  const c = COL_BY_KEY[sort.key];
+  $('#sortChip').textContent = `↕ ${SHORT[sort.key] || (c ? c.label : 'Score')} ${sort.dir === 'asc' ? '▲' : '▼'}`;
+}
+
 function render() {
+  if (isMobile()) {
+    $('#results thead tr').innerHTML = '';
+    $('#results tbody').innerHTML = '';
+    renderCards();
+    return;
+  }
+  $('#cards').innerHTML = '';
   const cols = visibleCols();
   const thead = $('#results thead tr');
   thead.innerHTML = '<th class="rank">#</th>' + cols.map((c) => {
@@ -751,9 +882,7 @@ function render() {
   }).join('') + '<th class="addcol" title="Ajouter / retirer des colonnes"><button id="addColBtn">＋</button></th>';
   $('#addColBtn').onclick = (e) => { e.stopPropagation(); openColumns(); };
 
-  const q = $('#filterText').value.trim().toLowerCase();
-  const list = q ? rows.filter((r) => [r.name, r.description, r.country, COUNTRY_FR[r.country]?.[0], r.sector, SECTOR_FR[r.sector], r.industry, r.s]
-    .some((x) => x && String(x).toLowerCase().includes(q))) : rows;
+  const list = filteredList();
 
   const html = [];
   list.forEach((r, i) => {
@@ -953,6 +1082,95 @@ async function loadNews(r) {
   }
 }
 
+/* ---------------------------------------------- feuilles du bas (téléphone) --- */
+function openSheet(title, html, bind) {
+  $('#sheetTitle').textContent = title;
+  $('#sheetBody').innerHTML = html;
+  $('#sheet').hidden = false;
+  document.body.classList.add('sheet-open');
+  if (bind) bind($('#sheetBody'));
+}
+function closeSheet() { $('#sheet').hidden = true; document.body.classList.remove('sheet-open'); }
+
+function sortSheet() {
+  const keys = [...new Set(['score', 'qscore', 'vscore', 'rs', 'mcap', 'change', ...state.cols.filter((k) => k !== 'news'), 'name'])]
+    .filter((k) => COL_BY_KEY[k]);
+  const html = `<p class="muted small">Touchez un critère pour trier ; touchez-le à nouveau pour inverser l'ordre.</p>
+    <div class="sheet-list">${keys.map((k) => {
+      const c = COL_BY_KEY[k], on = sort.key === k;
+      return `<button class="sl-item ${on ? 'on' : ''}" data-sort="${k}"><span>${esc(c.label)}</span><span class="dir">${on ? (sort.dir === 'asc' ? '▲ croissant' : '▼ décroissant') : ''}</span></button>`;
+    }).join('')}</div>`;
+  openSheet('↕️ Trier par', html, (b) => b.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-sort]');
+    if (!t) return;
+    onHeaderClick(t.dataset.sort);
+    closeSheet();
+    window.scrollTo({ top: 0 });
+    $('.main').scrollTo?.({ top: 0 });
+  }));
+}
+
+function presetSheet() {
+  const custom = Object.keys(customPresets());
+  const item = (k, name) => `<button class="sl-item ${state.preset === k ? 'on' : ''}" data-preset="${esc(k)}"><span>${esc(name)}</span><span class="dir">${state.preset === k ? '✓' : ''}</span></button>`;
+  const html = `<div class="sheet-list">${Object.entries(PRESETS).map(([k, p]) => item(k, p.name)).join('')}</div>
+    ${custom.length ? `<h4>Mes préréglages</h4><div class="sheet-list">${custom.map((n) => item('custom:' + n, '📁 ' + n)).join('')}</div>` : ''}
+    <button class="ghost full" id="shSave">💾 Enregistrer mes réglages actuels…</button>
+    ${String(state.preset).startsWith('custom:') ? '<button class="ghost full danger" id="shDel">🗑 Supprimer ce préréglage</button>' : ''}`;
+  openSheet('⭐ Préréglages', html, (b) => {
+    b.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-preset]');
+      if (t) { applyPreset(t.dataset.preset); closeSheet(); }
+    });
+    $('#shSave', b).onclick = () => { closeSheet(); $('#savePreset').click(); };
+    const d = $('#shDel', b);
+    if (d) d.onclick = () => { closeSheet(); $('#deletePreset').click(); };
+  });
+}
+
+function moreSheet() {
+  const html = `<div class="sheet-list">
+      <label class="sl-item"><span>⚡ Mise à jour en direct</span><input type="checkbox" id="shLive" ${state.live ? 'checked' : ''}></label>
+      <button class="sl-item" id="shRefresh"><span>🔄 Actualiser maintenant</span></button>
+      <button class="sl-item" id="shCols"><span>🧩 Indicateurs affichés sur les cartes</span><span class="dir">${cardMetrics().length}/6</span></button>
+      <button class="sl-item" id="shCsv"><span>⬇ Exporter en CSV (Excel)</span></button>
+      <button class="sl-item" id="shLogout"><span>🔒 Oublier le code d'accès</span></button>
+    </div>
+    <p class="muted small">${$('.foot').innerHTML}</p>`;
+  openSheet('☰ Plus', html, (b) => {
+    $('#shLive', b).onchange = (e) => { $('#live').checked = e.target.checked; $('#live').dispatchEvent(new Event('change')); };
+    $('#shRefresh', b).onclick = () => { closeSheet(); run(); };
+    $('#shCols', b).onclick = () => { closeSheet(); openColumns(); };
+    $('#shCsv', b).onclick = () => { closeSheet(); exportCsv(); };
+    $('#shLogout', b).onclick = () => { closeSheet(); $('#logout').click(); };
+  });
+}
+
+function bindMobile() {
+  $('#tabbar').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tab]');
+    if (!t) return;
+    closeSheet();
+    const tab = t.dataset.tab;
+    if (tab === 'filters') document.body.classList.add('filters-open');
+    else if (tab === 'sort') sortSheet();
+    else if (tab === 'presets') presetSheet();
+    else if (tab === 'more') moreSheet();
+  });
+  $('#sortChip').onclick = sortSheet;
+  $('#sheetClose').onclick = closeSheet;
+  $('#sheetBackdrop').onclick = closeSheet;
+  $('#cards').addEventListener('click', (e) => {
+    const nb = e.target.closest('[data-news]');
+    if (nb) { openDetail(nb.dataset.news, true); return; }
+    const card = e.target.closest('.card[data-s]');
+    if (card) openDetail(card.dataset.s, false);
+  });
+  MOBILE_MQ.addEventListener('change', () => render());
+  // Sur téléphone, on replie Marchés au départ pour aller droit aux critères
+  if (isMobile()) $$('[data-panel]').forEach((p, i) => p.classList.toggle('open', p.querySelector('#criteria') != null));
+}
+
 /* ------------------------------------------------------------ code d'accès --- */
 function showLogin() {
   const m = $('#login');
@@ -1015,7 +1233,7 @@ function exportCsv() {
 
 /* ------------------------------------------------------------ démarrage --- */
 function init() {
-  buildMarkets(); buildCaps(); buildSectors(); buildCriteria(); buildOptions(); bindPresets(); bindColumns();
+  buildMarkets(); buildCaps(); buildSectors(); buildCriteria(); buildOptions(); bindPresets(); bindColumns(); bindMobile();
 
   const saved = localStorage.getItem(LS_STATE);
   if (saved) {
@@ -1052,7 +1270,7 @@ function init() {
   });
   $('#detailBackdrop').onclick = closeDetail;
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeDetail(); $('#colModal').hidden = true; }
+    if (e.key === 'Escape') { closeDetail(); closeSheet(); $('#colModal').hidden = true; }
   });
   $('#filterText').oninput = render;
   $('#exportCsv').onclick = exportCsv;

@@ -80,7 +80,8 @@
     <section class="panel open" data-panel>
       <h2 class="panel-title">⚙️ Critères</h2>
       <div class="panel-body">
-        <p class="hint">Cochez un critère pour l'activer, puis réglez le minimum et/ou le maximum. Laisser vide = pas de limite.</p>
+        <div id="activeCrit" class="active-crit"></div>
+        <p class="hint">Touchez un thème pour l'ouvrir. Cochez un critère pour l'activer, puis réglez le minimum et/ou le maximum (vide = pas de limite).</p>
         <div id="criteria"></div>
       </div>
     </section>
@@ -120,6 +121,7 @@
   <main class="main">
     <div class="toolbar">
       <div class="status" id="status">Choisissez vos réglages puis cliquez sur « Lancer la recherche ».</div>
+      <button id="sortChip" class="sortchip mobile-only" type="button">↕ Score ▼</button>
       <div class="toolbar-right">
         <label class="switch" title="Mettre la liste à jour automatiquement dès qu'un réglage change"><input type="checkbox" id="live" checked><span></span> En direct</label>
         <input type="search" id="filterText" placeholder="Filtrer : nom, ticker, pays…">
@@ -128,6 +130,7 @@
       </div>
     </div>
     <div id="notes"></div>
+    <div id="cards" class="cards"></div>
     <div class="table-wrap">
       <table id="results">
         <thead><tr></tr></thead>
@@ -148,6 +151,7 @@
     <div class="cols-grid">
       <section>
         <h4>Affichées <small class="muted">(glisser ou ↑↓ pour l'ordre)</small></h4>
+        <p class="phone-hint">📱 Sur téléphone, les <b>6 premiers indicateurs</b> de cette liste s'affichent sur les cartes.</p>
         <ol id="colShown"></ol>
       </section>
       <section>
@@ -171,6 +175,22 @@
     <p class="muted small">Le code est mémorisé sur cet appareil.</p>
   </form>
 </div>
+
+<!-- Barre d'onglets (téléphone) -->
+<nav class="tabbar" id="tabbar">
+  <button data-tab="filters"><span class="ti">⚙️</span><span>Filtres</span><i class="tbadge" id="filterBadge" hidden></i></button>
+  <button data-tab="sort"><span class="ti">↕️</span><span>Trier</span></button>
+  <button data-tab="presets"><span class="ti">⭐</span><span>Préréglages</span></button>
+  <button data-tab="more"><span class="ti">☰</span><span>Plus</span></button>
+</nav>
+
+<!-- Feuille du bas (téléphone) -->
+<div id="sheetBackdrop"></div>
+<section id="sheet" class="sheet" hidden>
+  <div class="sheet-grip"></div>
+  <header><h3 id="sheetTitle"></h3><button class="ghost" id="sheetClose">OK</button></header>
+  <div id="sheetBody" class="sheet-body"></div>
+</section>
 
 <div id="detailBackdrop"></div>
 <aside id="detail" class="drawer" hidden></aside>

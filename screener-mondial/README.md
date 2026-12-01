@@ -16,6 +16,14 @@ Le code est vérifié par le serveur : sans lui, aucune donnée ni actualité n'
 Il est stocké dans Vercel (Projet → Settings → Environment Variables → `ACCESS_CODE`), jamais dans ce dépôt.
 Pour le changer, modifiez cette variable puis republiez. En local, sans `ACCESS_CODE`, aucun code n'est demandé.
 
+### 📱 Sur iPhone / téléphone
+
+L'interface s'adapte automatiquement :
+- **Cartes** au lieu du tableau : nom, pays, score en grand, cours, variation, capitalisation, et les **6 indicateurs** de votre choix (les 6 premiers de la fenêtre « Colonnes »).
+- **Barre d'onglets** en bas : ⚙️ **Filtres** (avec le nombre de critères actifs), ↕️ **Trier**, ⭐ **Préréglages**, ☰ **Plus** (mise à jour en direct, actualiser, indicateurs des cartes, export CSV, code d'accès).
+- **Critères rangés par thème** (repliables) et **résumé des critères actifs** en haut, retirables d'un ✕.
+- Résultats affichés par paquets de 60 (« Afficher plus ») pour rester fluide.
+
 ## Version locale sur son ordinateur (facultatif)
 
 1. Installez **Node.js** (gratuit) : https://nodejs.org (version « LTS »). C'est la seule chose à installer.
