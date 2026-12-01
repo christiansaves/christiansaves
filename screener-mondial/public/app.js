@@ -710,7 +710,12 @@ function init() {
   }
 
   $$('[data-panel] .panel-title').forEach((h) => (h.onclick = () => h.parentElement.classList.toggle('open')));
-  $('#run').onclick = () => run();
+  $('#run').onclick = () => { document.body.classList.remove('filters-open'); run(); };
+  $('#toggleFilters').onclick = () => document.body.classList.add('filters-open');
+  $('#closeFilters').onclick = () => { document.body.classList.remove('filters-open'); run(); };
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
   $('#results thead').addEventListener('click', (e) => {
     const th = e.target.closest('th[data-key]');
     if (th && !busy) onHeaderClick(th.dataset.key);

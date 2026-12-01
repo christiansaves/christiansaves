@@ -5,7 +5,7 @@
  *  - sert l'interface (dossier public/)
  *  - relaie les requêtes de screening vers la base mondiale TradingView
  *    (plus de 60 bourses, données fondamentales mises à jour en continu)
- *  - met les réponses en cache 5 minutes
+ *  - met les réponses en cache 5 minutes (voir api/_proxy.js)
  *
  * Lancement :  node server.js        puis ouvrir http://localhost:8787
  */
@@ -17,13 +17,9 @@ const path = require('path');
 const { exec } = require('child_process');
 
 const PORT = Number(process.env.PORT) || 8787;
-const HOST = process.env.HOST || '127.0.0.1';
-const UPSTREAM = 'https://scanner.tradingview.com/global/scan';
+const HOST = process.env.HOST || '127.0.0.1'; // HOST=0.0.0.0 pour y accéder depuis le téléphone (même Wi-Fi)
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const CACHE_TTL_MS = 5 * 60 * 1000;
-const MAX_BODY = 256 * 1024;
-
-const cache = new Map();
+const { relayScan, MAX_BODY } = require('./api/_proxy');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -59,43 +55,10 @@ function readBody(req) {
 }
 
 async function handleScan(req, res) {
-  let payload;
-  try {
-    payload = JSON.parse(await readBody(req));
-    if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) throw new Error();
-  } catch {
-    return send(res, 400, JSON.stringify({ error: 'JSON invalide' }));
-  }
-
-  const key = JSON.stringify(payload);
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.t < CACHE_TTL_MS) {
-    return send(res, hit.status, hit.body);
-  }
-
-  try {
-    const r = await fetch(UPSTREAM, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Origin: 'https://www.tradingview.com',
-        Referer: 'https://www.tradingview.com/',
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-      },
-      body: key,
-      signal: AbortSignal.timeout(30000),
-    });
-    const body = await r.text();
-    if (r.ok) {
-      cache.set(key, { t: Date.now(), status: r.status, body });
-      if (cache.size > 200) cache.delete(cache.keys().next().value);
-    }
-    send(res, r.status, body);
-  } catch (e) {
-    send(res, 502, JSON.stringify({ error: 'Source de données injoignable : ' + e.message }));
-  }
+  let raw;
+  try { raw = await readBody(req); } catch { return send(res, 413, JSON.stringify({ error: 'Requête trop volumineuse' })); }
+  const { status, body } = await relayScan(raw);
+  send(res, status, body);
 }
 
 function serveStatic(req, res) {

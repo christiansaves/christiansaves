@@ -2,20 +2,29 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Screener">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Screener Mondial — Actions de qualité</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
-    <span class="logo">◎</span>
+    <img class="logo" src="icon.svg" alt="">
     <div>
       <h1>Screener Mondial</h1>
       <p class="sub">Toutes les bourses de la planète · actions de qualité</p>
     </div>
   </div>
   <div class="top-actions">
+    <button id="toggleFilters" class="ghost mobile-only">⚙️ Filtres</button>
     <label class="inline">Préréglage
       <select id="preset"></select>
     </label>
@@ -27,6 +36,10 @@
 
 <div class="layout">
   <aside class="sidebar" id="sidebar">
+    <div class="sidebar-mobile-head mobile-only">
+      <b>Réglages du screener</b>
+      <button id="closeFilters" class="primary">🔍 Voir les résultats</button>
+    </div>
 
     <section class="panel open" data-panel>
       <h2 class="panel-title">🌍 Marchés <span class="badge" id="marketCount"></span></h2>
