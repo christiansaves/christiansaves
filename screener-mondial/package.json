@@ -1,0 +1,9 @@
+{
+  "name": "screener-mondial",
+  "version": "1.0.0",
+  "description": "Screener d'actions de qualité sur toutes les bourses mondiales",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screener Mondial — Actions de qualité</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">◎</span>
+    <div>
+      <h1>Screener Mondial</h1>
+      <p class="sub">Toutes les bourses de la planète · actions de qualité</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <label class="inline">Préréglage
+      <select id="preset"></select>
+    </label>
+    <button id="savePreset" class="ghost" title="Enregistrer les réglages actuels comme préréglage personnel">💾 Enregistrer</button>
+    <button id="deletePreset" class="ghost" title="Supprimer ce préréglage personnel" hidden>🗑</button>
+    <button id="run" class="primary">🔍 Lancer la recherche</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+
+    <section class="panel open" data-panel>
+      <h2 class="panel-title">🌍 Marchés <span class="badge" id="marketCount"></span></h2>
+      <div class="panel-body">
+        <div class="btn-row">
+          <button class="chip-btn" id="mkAll">Monde entier</button>
+          <button class="chip-btn" id="mkNone">Aucun</button>
+        </div>
+        <input type="search" id="marketSearch" placeholder="Chercher un pays…" class="full">
+        <div id="markets"></div>
+      </div>
+    </section>
+
+    <section class="panel open" data-panel>
+      <h2 class="panel-title">🏢 Capitalisation</h2>
+      <div class="panel-body">
+        <div id="caps" class="chips"></div>
+        <div class="range-row">
+          <label>Min perso (M$) <input type="number" id="capMin" min="0" step="any" placeholder="—"></label>
+          <label>Max perso (M$) <input type="number" id="capMax" min="0" step="any" placeholder="—"></label>
+        </div>
+        <p class="hint">Les tranches cochées sont combinées. Les montants perso, s'ils sont remplis, remplacent les tranches.</p>
+      </div>
+    </section>
+
+    <section class="panel" data-panel>
+      <h2 class="panel-title">🏭 Secteurs <span class="badge" id="sectorCount"></span></h2>
+      <div class="panel-body">
+        <div class="btn-row">
+          <button class="chip-btn" id="secAll">Tous</button>
+          <button class="chip-btn" id="secNone">Aucun</button>
+          <button class="chip-btn" id="secNoFin" title="Exclut Finance (banques/assurances : ratios de qualité non comparables)">Sans finance</button>
+        </div>
+        <div id="sectors" class="checklist"></div>
+      </div>
+    </section>
+
+    <section class="panel open" data-panel>
+      <h2 class="panel-title">⚙️ Critères</h2>
+      <div class="panel-body">
+        <p class="hint">Cochez un critère pour l'activer, puis réglez le minimum et/ou le maximum. Laisser vide = pas de limite.</p>
+        <div id="criteria"></div>
+      </div>
+    </section>
+
+    <section class="panel" data-panel>
+      <h2 class="panel-title">🧮 Score & options</h2>
+      <div class="panel-body">
+        <label class="block">Poids Qualité / Valorisation dans le score global
+          <input type="range" id="wQuality" min="0" max="100" step="5" value="75">
+          <span class="hint" id="wLabel"></span>
+        </label>
+        <label class="block">Devise d'affichage
+          <select id="currency">
+            <option value="usd">USD $</option>
+            <option value="eur">EUR €</option>
+            <option value="cad">CAD $</option>
+            <option value="chf">CHF</option>
+            <option value="gbp">GBP £</option>
+            <option value="jpy">JPY ¥</option>
+          </select>
+        </label>
+        <label class="block">Nombre max. de résultats
+          <select id="limit">
+            <option>250</option><option>500</option><option selected>1000</option>
+            <option>2000</option><option>5000</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="primaryOnly" checked> Cotation principale uniquement (évite les doublons)</label>
+        <label class="check"><input type="checkbox" id="includeDR"> Inclure les certificats de dépôt (ADR/GDR)</label>
+        <label class="check"><input type="checkbox" id="includePref"> Inclure les actions de préférence</label>
+      </div>
+    </section>
+
+    <section class="panel" data-panel>
+      <h2 class="panel-title">📋 Colonnes affichées</h2>
+      <div class="panel-body">
+        <div id="columns" class="checklist"></div>
+      </div>
+    </section>
+  </aside>
+
+  <main class="main">
+    <div class="toolbar">
+      <div class="status" id="status">Choisissez vos réglages puis cliquez sur « Lancer la recherche ».</div>
+      <div class="toolbar-right">
+        <input type="search" id="filterText" placeholder="Filtrer : nom, ticker, pays, secteur…">
+        <button id="exportCsv" class="ghost" disabled>⬇ CSV</button>
+      </div>
+    </div>
+    <div id="notes"></div>
+    <div class="table-wrap">
+      <table id="results">
+        <thead><tr></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <footer class="foot">
+      Données : base mondiale du screener TradingView (fondamentaux sur 12 mois glissants, cours différés).
+      <b>Score</b> = rang centile au sein des résultats (100 = meilleur). Cliquez sur un en-tête pour trier (croissant / décroissant),
+      sur une ligne pour ouvrir le graphique. Ceci n'est pas un conseil en investissement.
+    </footer>
+  </main>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

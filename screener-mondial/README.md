@@ -1,0 +1,62 @@
+# 🌍 Screener Mondial — actions de qualité sur toutes les bourses
+
+Un screener qui interroge **67 bourses de la planète** (seules ou toutes en même temps).
+Il a un réglage « Qualité » prêt à l'emploi, et vous pouvez tout modifier.
+
+## Lancer le screener
+
+1. Installez **Node.js** (gratuit) : https://nodejs.org (version « LTS »). C'est la seule chose à installer.
+2. Lancez le screener :
+   - **Windows** : double-cliquez sur `start-windows.bat`
+   - **Mac / Linux** : double-cliquez sur `start-mac-linux.command` (ou tapez `node server.js` dans ce dossier)
+3. Le navigateur s'ouvre sur **http://localhost:8787**. Laissez la fenêtre noire ouverte pendant l'utilisation.
+
+## Données
+
+Les données viennent de la base mondiale du screener **TradingView** : des dizaines de milliers d'actions.
+Les fondamentaux sont fournis par FactSet, sur 12 mois glissants, et les cours sont différés.
+C'est la base gratuite la plus complète pour couvrir toutes les bourses à la fois.
+Le petit serveur local relaie les requêtes et garde les résultats en cache 5 minutes.
+
+## Le réglage par défaut « ⭐ Qualité »
+
+Il s'inspire du *quality investing* (Buffett, Terry Smith, Greenblatt) :
+
+| Critère | Seuil | Pourquoi |
+|---|---|---|
+| Capitalisation | Méga + Grande + Moyenne (> 2 Md$) | Entreprises établies, données fiables |
+| ROIC | ≥ 12 % | Avantage concurrentiel durable |
+| ROE | ≥ 15 % | Rentabilité pour l'actionnaire |
+| Marge opérationnelle | ≥ 15 % | Pouvoir de fixation des prix |
+| Marge de FCF | ≥ 8 % | Bénéfices réellement encaissés |
+| Dette / Capitaux propres | ≤ 0,8 | Bilan solide |
+| Score Piotroski | ≥ 6 / 9 | Santé financière qui s'améliore |
+| Croissance CA et BPA (1 an) | ≥ 0 % | L'entreprise progresse |
+| PER | 0 – 45 | Bénéficiaire et pas hors de prix |
+| Liquidité | ≥ 1 M$ échangés / jour | Titre réellement négociable |
+
+Les résultats sont classés par **Score** (0–100) :
+
+- **Score Qualité** : rang centile pondéré sur ROIC 20 %, marge opérationnelle 15 %, marge de FCF 15 %, ROE 10 %, Piotroski 10 %, faible endettement 10 %, croissance du CA 10 %, croissance du BPA 5 %, marge brute 5 %.
+- **Score Valorisation** : PER 30 %, Cours/FCF 30 %, VE/EBITDA 25 %, PEG 15 %. Plus c'est bas, mieux c'est. Une entreprise en perte reçoit 0.
+- **Score global** = 75 % qualité + 25 % valorisation. Le curseur dans « Score & options » règle ce partage.
+
+Les scores sont **relatifs** : ils classent les titres entre eux, au sein des résultats de votre recherche.
+
+Autres préréglages : Champions composés, GARP, Dividendes de qualité, Croissance rentable, Pépites small caps, Valeur profonde, Aucun filtre.
+
+## Tout est modifiable
+
+- **Marchés** : un pays, une région entière, ou « Monde entier ». Un champ de recherche aide à trouver un pays.
+- **Capitalisation** : 6 tranches combinables (Méga, Grande, Moyenne, Petite, Micro, Nano), ou un minimum et un maximum personnalisés.
+- **Secteurs** : 20 secteurs, avec un bouton « Sans finance ». Les ratios de qualité des banques ne se comparent pas à ceux des autres secteurs.
+- **26 critères** : rentabilité, marges, solidité, croissance, valorisation, dividende, risque. Chacun a un minimum et un maximum.
+- **Tri** : cliquez sur un en-tête de colonne. Un clic trie dans un sens (▼ ou ▲), un second clic inverse l'ordre.
+  Si la liste a été tronquée, le tri redemande à la source les meilleurs titres sur ce critère.
+- **Colonnes** affichées au choix, **filtre texte**, **export CSV** (s'ouvre directement dans Excel).
+- **Préréglages personnels** : « 💾 Enregistrer ». Vos derniers réglages sont aussi mémorisés automatiquement.
+- **Devise d'affichage** : USD, EUR, CAD, CHF, GBP ou JPY.
+- Un clic sur une ligne ouvre le graphique de l'action.
+
+Ce screener est un outil d'aide à la recherche, pas un conseil en investissement.
+Vérifiez toujours les comptes de l'entreprise avant d'investir.
