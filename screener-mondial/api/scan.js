@@ -14,6 +14,14 @@ function readRaw(req) {
 }
 
 module.exports = async (req, res) => {
+  // GET /api/scan?q=<requête JSON encodée> : même relais, pratique pour un diagnostic depuis un navigateur.
+  if (req.method === 'GET' && req.url.includes('q=')) {
+    const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
+    const { status, body } = await relayScan(q);
+    res.statusCode = status;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.end(body);
+  }
   if (req.method !== 'POST') {
     res.statusCode = 405;
     return res.end('Méthode non autorisée');
